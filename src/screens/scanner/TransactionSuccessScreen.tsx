@@ -90,6 +90,24 @@ export const TransactionSuccessScreen: React.FC = () => {
             </Text>
           </View>
 
+          {transaction.fuelType ? (
+            <View style={styles.metaRow}>
+              <Text style={[typography.bodySmall, styles.metaLabel]}>Fuel Type</Text>
+              <Text style={[typography.bodySmall, styles.metaValue]}>
+                {transaction.fuelType}
+              </Text>
+            </View>
+          ) : null}
+
+          {transaction.paymentMode ? (
+            <View style={styles.metaRow}>
+              <Text style={[typography.bodySmall, styles.metaLabel]}>Payment Mode</Text>
+              <Text style={[typography.bodySmall, styles.metaValue]}>
+                {transaction.paymentMode}
+              </Text>
+            </View>
+          ) : null}
+
           <View style={styles.divider} />
 
           {/* Numerical Amounts */}
@@ -112,7 +130,9 @@ export const TransactionSuccessScreen: React.FC = () => {
           <View style={[styles.amountRow, styles.finalAmountRow]}>
             <View>
               <Text style={[typography.label, styles.finalLabel]}>FINAL AMOUNT</Text>
-              <Text style={[typography.caption, styles.finalSub]}>Cash / Card / UPI</Text>
+              <Text style={[typography.caption, styles.finalSub]}>
+                {transaction.paymentMode || 'Cash / Card / UPI'}
+              </Text>
             </View>
             <Text style={[typography.h2, styles.finalValue]}>
               {formatCurrency(transaction.finalAmount)}

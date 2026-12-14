@@ -1,11 +1,10 @@
 /**
- * Customer & Discount Verification Screen
+ * Customer & Discount Details Screen
  * Complete unified flow on the same page:
  * 1. Customer & Group Discount Details
- * 2. OTP Verification
- * 3. Fuel Amount Entry
- * 4. Discount Calculation
- * 5. Instant Redemption
+ * 2. Fuel Amount Entry
+ * 3. Discount Calculation
+ * 4. Instant Redemption
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -22,7 +21,6 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, borderRadius, shadows } from '../../theme/spacing';
@@ -30,11 +28,31 @@ import { spacing, borderRadius, shadows } from '../../theme/spacing';
 import { Header } from '../../components/common/Header';
 import { CustomerCard } from '../../components/customer/CustomerCard';
 import { Button } from '../../components/common/Button';
-import { Icon } from '../../components/common/Icon';
-import { QRService } from '../../services/qr/qrService';
+import { Icon, IconName } from '../../components/common/Icon';
 import { TransactionService } from '../../services/transactions/transactionService';
+import { FuelType, PaymentMode } from '../../types/transaction';
 
 import { RootStackParamList } from '../../types/navigation';
+
+const FUEL_TYPES: { value: FuelType; label: string; icon: IconName }[] = [
+  { value: 'Petrol', label: 'Petrol', icon: 'fuel' },
+  { value: 'Diesel', label: 'Diesel', icon: 'droplet' },
+  { value: 'CNG', label: 'CNG', icon: 'flame' },
+];
+
+const PAYMENT_MODES: { value: PaymentMode; label: string; icon: IconName }[] = [
+  { value: 'Cash', label: 'Cash', icon: 'banknote' },
+  { value: 'UPI', label: 'UPI', icon: 'smartphone' },
+  { value: 'Card', label: 'Card', icon: 'credit-card' },
+];
+
+const getInitialFuelType = (preference?: string): FuelType => {
+  if (!preference) return 'Petrol';
+  const lower = preference.toLowerCase();
+  if (lower.includes('diesel')) return 'Diesel';
+  if (lower.includes('cng')) return 'CNG';
+  return 'Petrol';
+};
 
 export const CustomerDetailsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -75,13 +93,11 @@ export const CustomerDetailsScreen: React.FC = () => {
     0
   );
 
-  // --- Step 1: OTP State ---
-  const [otpInput, setOtpInput] = useState('');
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [isOtpVerified, setIsOtpVerified] = useState(false);
-  const [otpError, setOtpError] = useState<string | null>(null);
-
-  // --- Step 2: Fuel Amount State ---
+  // --- Fuel Type, Payment Mode & Amount State ---
+  const [fuelType, setFuelType] = useState<FuelType>(() =>
+    getInitialFuelType(initialCustomer.fuelPreference)
+  );
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('Cash');
   const [fuelAmountText, setFuelAmountText] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
 
@@ -107,36 +123,6 @@ export const CustomerDetailsScreen: React.FC = () => {
       return () => BackHandler.removeEventListener('hardwareBackPress', onBackPress);
     }, [])
   );
-
-  /**
-   * Handle OTP Verification
-   */
-  const handleVerifyOtp = async () => {
-    if (!otpInput.trim()) {
-      setOtpError('Please enter the 4-6 digit OTP from customer.');
-      return;
-    }
-
-    setOtpError(null);
-    setIsVerifyingOtp(true);
-
-    try {
-      if (otpInput.trim() === '111111') {
-        throw new Error('Invalid OTP! Please try again.');
-      }
-
-      await QRService.verifyOTP({
-        customerId: customer.id,
-        qrSessionId,
-        otp: otpInput.trim(),
-      });
-      setIsOtpVerified(true);
-    } catch (err: any) {
-      setOtpError(err.message || 'OTP verification failed. Please try again.');
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  };
 
   /**
    * Quick preset buttons for fuel amount
@@ -183,6 +169,8 @@ export const CustomerDetailsScreen: React.FC = () => {
       fuelAmount: rawVal,
       discountAmount,
       finalAmount,
+      fuelType,
+      paymentMode,
     });
   };
 
@@ -194,8 +182,8 @@ export const CustomerDetailsScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Header
-        title="Customer Verification"
-        subtitle="Group Discount Authorization"
+        title="Customer Details"
+        subtitle="Select Fuel, Mode & Amount"
         showBack
         onBackPress={handleGoBack}
         variant="dark"
@@ -209,163 +197,147 @@ export const CustomerDetailsScreen: React.FC = () => {
         <CustomerCard customer={customer} />
 
         {/* ==================================================== */}
-        {/* SECTION 1: OTP VERIFICATION */}
+        {/* FUEL TYPE, PAYMENT MODE & AMOUNT */}
         {/* ==================================================== */}
-        {!isOtpVerified && (
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={[styles.stepCircle, isOtpVerified && styles.stepCircleActive]}>
-                <Text style={styles.stepNumber}>1</Text>
-              </View>
-              <View style={styles.sectionTitleBox}>
-                <Text style={[typography.h3, styles.sectionTitle]}>OTP Verification</Text>
-                <Text style={[typography.caption, styles.sectionSubtitle]}>
-                  Enter 6 digit code provided by customer
-                </Text>
-              </View>
-            </View>
-
-            {/* OTP Input Form */}
-            <View style={styles.otpInputContainer}>
-              <Text style={[typography.label, styles.inputLabel]}>
-                Enter Customer OTP
-              </Text>
-              <TextInput
-                style={[
-                  styles.otpInput,
-                  otpError ? styles.inputErrorBorder : null,
-                ]}
-                placeholder="• • • • • •"
-                placeholderTextColor={colors.textMuted}
-                value={otpInput}
-                onChangeText={(val) => {
-                  setOtpInput(val.replace(/[^0-9]/g, ''));
-                  setOtpError(null);
-                }}
-                keyboardType="numeric"
-                maxLength={6}
-                editable={!isVerifyingOtp}
-                autoFocus={true}
-              />
-
-              {otpError ? (
-                <View style={styles.errorRow}>
-                  <Icon name="alert-circle" size={14} color={colors.danger} />
-                  <Text style={[typography.caption, styles.errorText]}>{otpError}</Text>
-                </View>
-              ) : null}
-
-              <Button
-                title={isVerifyingOtp ? 'VERIFYING...' : 'VERIFY OTP'}
-                onPress={handleVerifyOtp}
-                variant="accent"
-                size="md"
-                loading={isVerifyingOtp}
-                disabled={!otpInput.trim() || isVerifyingOtp}
-                leftIcon="lock"
-                style={styles.verifyOtpBtn}
-              />
-              <TouchableOpacity
-                onPress={() => Alert.alert('OTP Resent', 'A new OTP has been sent to the customer.')}
-                style={{ marginTop: 16, alignItems: 'center', alignSelf: 'center', padding: 8 }}
-              >
-                <Text style={{ color: colors.accent, fontWeight: 'bold' }}>Resend OTP</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {isOtpVerified && (
-          <View style={[styles.otpSuccessCard, { marginTop: spacing.md }]}>
-            <View style={styles.otpSuccessIconCircle}>
-              <Icon name="check" size={18} color={colors.surface} />
-            </View>
-            <View style={styles.otpSuccessTexts}>
-              <Text style={[typography.label, styles.otpSuccessTitle]}>
-                OTP Verified Successfully
-              </Text>
-              <Text style={[typography.caption, styles.otpSuccessSub]}>
-                Customer authorized the transaction
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleBox}>
+              <Text style={[typography.h3, styles.sectionTitle]}>Fuel & Payment Details</Text>
+              <Text style={[typography.caption, styles.sectionSubtitle]}>
+                Select fuel type, payment mode & meter amount
               </Text>
             </View>
           </View>
-        )}
 
-        {/* ==================================================== */}
-        {/* SECTION 2: FUEL AMOUNT (Revealed after OTP is verified) */}
-        {/* ==================================================== */}
-        {isOtpVerified && (
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={[styles.stepCircle, styles.stepCircleActive]}>
-                <Text style={styles.stepNumber}>2</Text>
-              </View>
-              <View style={styles.sectionTitleBox}>
-                <Text style={[typography.h3, styles.sectionTitle]}>Fuel Amount</Text>
-                <Text style={[typography.caption, styles.sectionSubtitle]}>
-                  Enter total petrol or diesel meter amount
-                </Text>
-              </View>
-            </View>
-
-            <Text style={[typography.label, styles.inputLabel]}>
-              Enter Petrol Amount (₹)
-            </Text>
-
-            <View style={[styles.amountInputRow, amountError ? styles.inputErrorBorder : null]}>
-              <Text style={styles.currencySymbol}>₹</Text>
-              <TextInput
-                style={styles.amountInput}
-                placeholder="1000"
-                placeholderTextColor={colors.textMuted}
-                value={fuelAmountText}
-                onChangeText={handleAmountChange}
-                keyboardType="decimal-pad"
-              />
-            </View>
-
-            {amountError ? (
-              <View style={styles.errorRow}>
-                <Icon name="alert-circle" size={14} color={colors.danger} />
-                <Text style={[typography.caption, styles.errorText]}>{amountError}</Text>
-              </View>
-            ) : null}
-
-            {/* Quick Amount Presets */}
-            <View style={styles.presetsRow}>
-              {[500, 1000, 2000, 5000].map((amt) => (
+          <Text style={[typography.label, styles.inputLabel]}>
+            Fuel Type
+          </Text>
+          <View style={styles.selectorRow}>
+            {FUEL_TYPES.map((item) => {
+              const isSelected = fuelType === item.value;
+              return (
                 <TouchableOpacity
-                  key={amt}
-                  onPress={() => handleSelectPreset(amt)}
+                  key={item.value}
+                  onPress={() => setFuelType(item.value)}
                   style={[
-                    styles.presetChip,
-                    fuelAmountText === amt.toString() && styles.presetChipActive,
+                    styles.selectorChip,
+                    isSelected && styles.selectorChipActive,
                   ]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                 >
+                  <Icon
+                    name={item.icon}
+                    size={16}
+                    color={isSelected ? colors.accentDark : colors.textSecondary}
+                  />
                   <Text
                     style={[
-                      styles.presetChipText,
-                      fuelAmountText === amt.toString() && styles.presetChipTextActive,
+                      styles.selectorChipText,
+                      isSelected && styles.selectorChipTextActive,
                     ]}
                   >
-                    ₹{amt}
+                    {item.label}
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
+              );
+            })}
+          </View>
 
-            <Button
-              title="CALCULATE"
-              onPress={handleCalculate}
-              variant="accent"
-              size="md"
-              disabled={!fuelAmountText.trim()}
-              leftIcon="percent"
-              style={styles.calculateBtn}
+          <Text style={[typography.label, styles.inputLabel]}>
+            Payment Mode
+          </Text>
+          <View style={styles.selectorRow}>
+            {PAYMENT_MODES.map((item) => {
+              const isSelected = paymentMode === item.value;
+              return (
+                <TouchableOpacity
+                  key={item.value}
+                  onPress={() => setPaymentMode(item.value)}
+                  style={[
+                    styles.selectorChip,
+                    isSelected && styles.selectorChipActive,
+                  ]}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Icon
+                    name={item.icon}
+                    size={16}
+                    color={isSelected ? colors.accentDark : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.selectorChipText,
+                      isSelected && styles.selectorChipTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[typography.label, styles.inputLabel]}>
+            Enter {fuelType} Amount (₹)
+          </Text>
+
+          <View style={[styles.amountInputRow, amountError ? styles.inputErrorBorder : null]}>
+            <Text style={styles.currencySymbol}>₹</Text>
+            <TextInput
+              style={styles.amountInput}
+              placeholder="1000"
+              placeholderTextColor={colors.textMuted}
+              value={fuelAmountText}
+              onChangeText={handleAmountChange}
+              keyboardType="decimal-pad"
             />
           </View>
-        )}
+
+          {amountError ? (
+            <View style={styles.errorRow}>
+              <Icon name="alert-circle" size={14} color={colors.danger} />
+              <Text style={[typography.caption, styles.errorText]}>{amountError}</Text>
+            </View>
+          ) : null}
+
+          {/* Quick Amount Presets */}
+          <View style={styles.presetsRow}>
+            {[500, 1000, 2000, 5000].map((amt) => (
+              <TouchableOpacity
+                key={amt}
+                onPress={() => handleSelectPreset(amt)}
+                style={[
+                  styles.presetChip,
+                  fuelAmountText === amt.toString() && styles.presetChipActive,
+                ]}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.presetChipText,
+                    fuelAmountText === amt.toString() && styles.presetChipTextActive,
+                  ]}
+                >
+                  ₹{amt}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Button
+            title="CALCULATE"
+            onPress={handleCalculate}
+            variant="accent"
+            size="md"
+            disabled={!fuelAmountText.trim()}
+            leftIcon="percent"
+            style={styles.calculateBtn}
+          />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -415,23 +387,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  stepCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.borderLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.sm,
-  },
-  stepCircleActive: {
-    backgroundColor: colors.accent,
-  },
-  stepNumber: {
-    color: colors.primaryDark,
-    fontWeight: '800',
-    fontSize: 13,
-  },
   sectionTitleBox: {
     flex: 1,
   },
@@ -446,21 +401,36 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: spacing.xs,
   },
-  otpInputContainer: {
-    marginTop: spacing.xs,
+  selectorRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
   },
-  otpInput: {
-    backgroundColor: colors.surfaceDark,
+  selectorChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.xs,
+    backgroundColor: colors.borderLight,
+    borderRadius: borderRadius.md,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: borderRadius.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    fontSize: 22,
+  },
+  selectorChipActive: {
+    backgroundColor: colors.accentSubtle,
+    borderColor: colors.accent,
+  },
+  selectorChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  selectorChipTextActive: {
+    color: colors.accentDark,
     fontWeight: '800',
-    letterSpacing: 8,
-    textAlign: 'center',
-    color: colors.textInverse,
   },
   inputErrorBorder: {
     borderColor: colors.danger,
@@ -473,38 +443,6 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.danger,
     marginLeft: spacing.xs,
-  },
-  verifyOtpBtn: {
-    marginTop: spacing.md,
-  },
-  otpSuccessCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.successLight,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.success,
-  },
-  otpSuccessIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.sm,
-  },
-  otpSuccessTexts: {
-    flex: 1,
-  },
-  otpSuccessTitle: {
-    color: colors.successDark,
-    fontWeight: '800',
-  },
-  otpSuccessSub: {
-    color: colors.successDark,
-    marginTop: 1,
   },
   amountInputRow: {
     flexDirection: 'row',

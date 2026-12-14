@@ -18,6 +18,36 @@ export interface WorkerUser {
   role: 'Worker' | 'Senior Attendant' | 'Shift Lead';
   profilePhotoUrl?: string;
   joiningDate: string;
+  shift?:
+    | string
+    | {
+        id?: string;
+        name?: string;
+        shiftName?: string;
+        type?: string;
+        title?: string;
+        time?: string;
+        timing?: string;
+        shiftTime?: string;
+        shiftTiming?: string;
+        hours?: string;
+        startTime?: string;
+        endTime?: string;
+        start_time?: string;
+        end_time?: string;
+        start?: string;
+        end?: string;
+      }
+    | null;
+  shiftName?: string | null;
+  shiftType?: string | null;
+  shiftTime?: string | null;
+  shiftTiming?: string | null;
+  shiftHours?: string | null;
+  shiftStartTime?: string | null;
+  shiftEndTime?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
   accountStatus: AccountStatus;
   createdAt: string;
   updatedAt: string;

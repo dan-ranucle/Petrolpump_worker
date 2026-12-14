@@ -32,6 +32,7 @@ export const LoginScreen: React.FC = () => {
 
   const [mobileNumber, setMobileNumber] = useState('');
   const [otp, setOtp] = useState('');
+  const [receivedOtp, setReceivedOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -48,10 +49,12 @@ export const LoginScreen: React.FC = () => {
     setLoading(true);
     try {
       const res = await AuthService.requestOtp(mobileNumber.trim());
-      if (res.mockOtpForTesting) {
-        Alert.alert('Test OTP', `Use OTP: ${res.mockOtpForTesting}`);
-      }
+      const otpCode = res.otp || res.mockOtpForTesting || '';
+      setReceivedOtp(otpCode);
       setOtpSent(true);
+      if (otpCode) {
+        Alert.alert('OTP Received', `OTP sent to ${mobileNumber.trim()}: ${otpCode}`);
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to send OTP.');
     } finally {
@@ -91,10 +94,20 @@ export const LoginScreen: React.FC = () => {
 
   const handleResendOtp = async () => {
     try {
-      await AuthService.requestOtp(mobileNumber.trim());
-      Alert.alert('Sent!', 'A new OTP has been sent to your mobile number.');
+      setLoading(true);
+      const res = await AuthService.requestOtp(mobileNumber.trim());
+      const otpCode = res.otp || res.mockOtpForTesting || '';
+      setReceivedOtp(otpCode);
+      Alert.alert(
+        'OTP Sent',
+        otpCode
+          ? `New OTP for ${mobileNumber.trim()}: ${otpCode}`
+          : 'A new OTP has been sent to your mobile number.'
+      );
     } catch (error: any) {
       Alert.alert('Error', error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -156,9 +169,35 @@ export const LoginScreen: React.FC = () => {
             </>
           ) : (
             <>
+              {receivedOtp ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    setOtp(receivedOtp);
+                    if (otpError) setOtpError('');
+                  }}
+                  style={styles.otpBanner}
+                >
+                  <View style={styles.otpBannerIcon}>
+                    <Icon name="smartphone" size={18} color={colors.accentDark} />
+                  </View>
+                  <View style={styles.otpBannerTexts}>
+                    <Text style={[typography.caption, styles.otpBannerLabel]}>
+                      OTP SENT TO {mobileNumber}
+                    </Text>
+                    <Text style={[typography.h3, styles.otpBannerCode]}>
+                      {receivedOtp}
+                    </Text>
+                  </View>
+                  <View style={styles.otpTapPill}>
+                    <Text style={styles.otpTapPillText}>Tap to Fill</Text>
+                  </View>
+                </TouchableOpacity>
+              ) : null}
+
               <Input
                 label="Enter OTP"
-                placeholder="Enter  OTP"
+                placeholder="Enter OTP"
                 value={otp}
                 onChangeText={t => {
                   setOtp(t.replace(/[^0-9]/g, ''));
@@ -171,7 +210,14 @@ export const LoginScreen: React.FC = () => {
                 required
                 autoFocus
               />
-              <TouchableOpacity onPress={() => setOtpSent(false)} style={styles.forgotPassBtn}>
+              <TouchableOpacity
+                onPress={() => {
+                  setOtpSent(false);
+                  setOtp('');
+                  setReceivedOtp('');
+                }}
+                style={styles.forgotPassBtn}
+              >
                 <Text style={[typography.bodySmall, styles.forgotPassText]}>Change Mobile Number ({mobileNumber})</Text>
               </TouchableOpacity>
               <Button
@@ -256,6 +302,50 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
     flex: 1,
     fontWeight: '500',
+  },
+  otpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.accentSubtle,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  otpBannerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.sm,
+  },
+  otpBannerTexts: {
+    flex: 1,
+  },
+  otpBannerLabel: {
+    color: colors.accentDark,
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  otpBannerCode: {
+    color: colors.primaryDark,
+    fontWeight: '800',
+    letterSpacing: 3,
+    marginTop: 1,
+  },
+  otpTapPill: {
+    backgroundColor: colors.accent,
+    paddingVertical: 5,
+    paddingHorizontal: spacing.sm,
+    borderRadius: borderRadius.round,
+  },
+  otpTapPillText: {
+    color: colors.textInverse,
+    fontSize: 11,
+    fontWeight: '800',
   },
   forgotPassBtn: {
     alignSelf: 'flex-end',

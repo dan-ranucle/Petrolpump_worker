@@ -107,8 +107,10 @@ android {
     }
     
     applicationVariants.all { variant ->
-        variant.outputs.all {
-            outputFileName = "PetrolpumpWorkerApp.apk"
+        if (variant.buildType.name == "release") {
+            variant.outputs.all {
+                outputFileName = "PetrolpumpWorkerApp.apk"
+            }
         }
     }
 }

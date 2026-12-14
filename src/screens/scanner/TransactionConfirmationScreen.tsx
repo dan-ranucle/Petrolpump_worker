@@ -30,6 +30,8 @@ export const TransactionConfirmationScreen: React.FC = () => {
     fuelAmount,
     discountAmount,
     finalAmount,
+    fuelType = 'Petrol',
+    paymentMode = 'Cash',
   } = route.params;
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -49,6 +51,8 @@ export const TransactionConfirmationScreen: React.FC = () => {
           qrSessionId: qrSessionId || '',
           fuelAmount,
           discountPercentage,
+          fuelType,
+          paymentMode,
         });
         if (res && res.display) {
           setCalcDisplay(res.display);
@@ -58,7 +62,7 @@ export const TransactionConfirmationScreen: React.FC = () => {
       }
     };
     fetchCalculation();
-  }, [customer, qrSessionId, fuelAmount, discountPercentage]);
+  }, [customer, qrSessionId, fuelAmount, discountPercentage, fuelType, paymentMode]);
 
   const mobile = customer.mobileNumber || (customer as any).mobile || (customer as any).phone || '';
   const rawId = customer.displayId || customer.customId || customer.customerId || customer.id || '';
@@ -97,6 +101,8 @@ export const TransactionConfirmationScreen: React.FC = () => {
         qrSessionId,
         customerId: customer.id,
         fuelAmount,
+        fuelType,
+        paymentMode,
         workerId: user?.workerId || user?.customId || user?.displayId || '',
         petrolPumpId: user?.petrolPumpId || 'pp-01',
         idempotencyKey: idempotencyKeyRef.current,
@@ -130,6 +136,8 @@ export const TransactionConfirmationScreen: React.FC = () => {
                 qrSessionId,
                 customerId: customer.id,
                 fuelAmount,
+                fuelType,
+                paymentMode,
                 workerId: user?.workerId || user?.customId || user?.displayId || '',
                 petrolPumpId: user?.petrolPumpId || 'pp-01',
                 idempotencyKey: idempotencyKeyRef.current,
@@ -200,6 +208,18 @@ export const TransactionConfirmationScreen: React.FC = () => {
             <Text style={[typography.caption, styles.label]}>ATTENDANT</Text>
             <Text style={[typography.bodySmall, styles.value]} numberOfLines={1}>
               {calcDisplay?.attendant || `${user?.fullName || 'Worker'} (${attendantId})`}
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[typography.caption, styles.label]}>FUEL TYPE</Text>
+            <Text style={[typography.bodySmall, styles.value]} numberOfLines={1}>
+              {fuelType}
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[typography.caption, styles.label]}>PAYMENT MODE</Text>
+            <Text style={[typography.bodySmall, styles.value]} numberOfLines={1}>
+              {paymentMode}
             </Text>
           </View>
         </View>
