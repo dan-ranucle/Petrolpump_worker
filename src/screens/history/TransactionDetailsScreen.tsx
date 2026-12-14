@@ -135,6 +135,20 @@ export const TransactionDetailsScreen: React.FC = () => {
             </Text>
 
             <View style={styles.row}>
+              <Text style={[typography.bodySmall, styles.label]}>Fuel Type</Text>
+              <Text style={[typography.bodyMedium, styles.value]}>
+                {transaction.fuelType || 'N/A'}
+              </Text>
+            </View>
+
+            <View style={styles.row}>
+              <Text style={[typography.bodySmall, styles.label]}>Payment Mode</Text>
+              <Text style={[typography.bodyMedium, styles.value]}>
+                {transaction.paymentMode || 'N/A'}
+              </Text>
+            </View>
+
+            <View style={styles.row}>
               <Text style={[typography.bodyMedium, styles.label]}>Fuel Total (Meter)</Text>
               <Text style={[typography.bodyLarge, styles.value]}>
                 {formatCurrency(transaction.fuelAmount)}

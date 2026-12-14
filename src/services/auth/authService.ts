@@ -43,9 +43,26 @@ export class AuthService {
   /**
    * Request OTP via API
    */
-  static async requestOtp(mobile: string): Promise<{ message: string; mockOtpForTesting?: string }> {
+  static async requestOtp(mobile: string): Promise<{ message: string; otp?: string; mockOtpForTesting?: string }> {
     const response = await authService.requestOtp(mobile);
-    return response.data || { message: response.message || 'OTP sent successfully', mockOtpForTesting: (response as any).otp };
+    const payload: any = response.data || {};
+    const raw: any = response.raw || {};
+    const otpCode =
+      payload?.otp ||
+      payload?.mockOtpForTesting ||
+      payload?.devOtp ||
+      payload?.code ||
+      raw?.otp ||
+      raw?.mockOtpForTesting ||
+      raw?.devOtp ||
+      (response as any)?.otp;
+    const formattedOtp = otpCode !== undefined && otpCode !== null ? String(otpCode) : undefined;
+
+    return {
+      message: payload?.message || response.message || 'OTP sent successfully',
+      otp: formattedOtp,
+      mockOtpForTesting: formattedOtp,
+    };
   }
 
   /**
@@ -58,7 +75,8 @@ export class AuthService {
       const { user, token } = data.data;
       await TokenStorage.setToken(token);
       await TokenStorage.setUser(user);
-      return { user, token };
+      const fullProfile = await AuthService.getProfile().catch(() => user);
+      return { user: fullProfile, token };
     }
 
     throw new Error(data.message || 'Invalid login credentials. Please try again.');
@@ -110,11 +128,15 @@ export class AuthService {
    * Get Current Worker Profile via API
    */
   static async getProfile(): Promise<WorkerUser> {
-    const response = await apiClient.get<WorkerUser>(`/profile?t=${Date.now()}`);
+    const response = await apiClient.get<any>(`/profile?t=${Date.now()}`);
 
     if (response.success && response.data) {
-      await TokenStorage.setUser(response.data);
-      return response.data;
+      const raw = response.data;
+      const merged: WorkerUser = raw.workerProfile
+        ? { ...raw, ...raw.workerProfile }
+        : raw;
+      await TokenStorage.setUser(merged);
+      return merged;
     }
 
     throw new Error(response.message || 'Failed to fetch worker profile.');

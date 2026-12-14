@@ -21,7 +21,7 @@ import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, borderRadius, shadows } from '../../theme/spacing';
-import { formatCompactCurrency, formatKNumber, formatAlwaysKCurrency, formatAlwaysKNumber } from '../../utils/formatters';
+import { formatCompactCurrency, formatKNumber, formatAlwaysKCurrency, formatAlwaysKNumber, getWorkerShiftDetails } from '../../utils/formatters';
 import { TransactionService } from '../../services/transactions/transactionService';
 import { Transaction, TodayStats } from '../../types/transaction';
 import { Icon } from '../../components/common/Icon';
@@ -32,7 +32,8 @@ import { RootStackParamList } from '../../types/navigation';
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
+  const { shiftName, shiftTime } = getWorkerShiftDetails(user);
 
   const [stats, setStats] = useState<TodayStats>({
     transactionCount: 0,
@@ -73,7 +74,8 @@ export const HomeScreen: React.FC = () => {
 
   const loadDashboardData = async () => {
     try {
-      const [todayStats, monthStats, yearStats, txToday, txMonth, txYear] = await Promise.all([
+      const [, todayStats, monthStats, yearStats, txToday, txMonth, txYear] = await Promise.all([
+        refreshProfile(),
         TransactionService.getTodaySummary(),
         TransactionService.getMonthlySummary(),
         TransactionService.getYearlySummary(),
@@ -159,12 +161,45 @@ export const HomeScreen: React.FC = () => {
 
             <View style={styles.workerTexts}>
               <View style={styles.greetingRow}>
-                <Text style={[typography.caption, styles.shiftText]}>ON DUTY SHIFT</Text>
+                <Text style={[typography.caption, styles.shiftText]}>
+                  {shiftName
+                    ? `${shiftName.toUpperCase()}${/shift$/i.test(shiftName) ? '' : ' SHIFT'}`
+                    : 'ON DUTY SHIFT'}
+                </Text>
                 <View style={styles.liveDot} />
               </View>
               <Text style={[typography.h2, styles.workerName]} numberOfLines={1}>
                 {user?.fullName || 'Worker Attendant'}
               </Text>
+            </View>
+          </View>
+
+          {/* Assigned Shift & Shift Timing Bar (fetched via /worker-app/profile) */}
+          <View style={styles.shiftInfoBar}>
+            <View style={styles.shiftInfoItemCompact}>
+              <View style={styles.shiftInfoIconWrap}>
+                <Icon name="flash-on" size={14} color={colors.accent} />
+              </View>
+              <View>
+                <Text style={[typography.caption, styles.shiftInfoLabel]}>SHIFT</Text>
+                <Text style={[typography.bodySmall, styles.shiftInfoValue]}>
+                  {shiftName || 'Not Assigned'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.shiftInfoDivider} />
+
+            <View style={styles.shiftInfoItemTiming}>
+              <View style={styles.shiftInfoIconWrap}>
+                <Icon name="clock" size={14} color={colors.accent} />
+              </View>
+              <View style={styles.shiftInfoTexts}>
+                <Text style={[typography.caption, styles.shiftInfoLabel]}>SHIFT TIMING</Text>
+                <Text style={[typography.bodySmall, styles.shiftInfoValue]}>
+                  {shiftTime || 'Not Assigned'}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -363,6 +398,56 @@ const styles = StyleSheet.create({
   },
   workerName: {
     color: colors.textInverse,
+  },
+  shiftInfoBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(10, 63, 92, 0.72)',
+    borderRadius: borderRadius.lg,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 4,
+    marginTop: spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(66, 177, 219, 0.25)',
+  },
+  shiftInfoItemCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  shiftInfoItemTiming: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  shiftInfoIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(11, 150, 205, 0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.xs + 2,
+  },
+  shiftInfoTexts: {
+    flex: 1,
+  },
+  shiftInfoLabel: {
+    color: colors.textInverseSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  shiftInfoValue: {
+    color: colors.textInverse,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  shiftInfoDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    marginHorizontal: spacing.sm,
   },
   scanHeroContainer: {
     paddingHorizontal: spacing.lg,

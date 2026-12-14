@@ -19,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, borderRadius, shadows } from '../../theme/spacing';
-import { formatDate } from '../../utils/formatters';
+import { formatDate, getWorkerShiftDetails } from '../../utils/formatters';
 import { Header } from '../../components/common/Header';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Icon } from '../../components/common/Icon';
@@ -29,6 +29,7 @@ import { RootStackParamList } from '../../types/navigation';
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, logout, refreshProfile } = useAuth();
+  const { shiftName, shiftTime } = getWorkerShiftDetails(user);
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -120,6 +121,30 @@ export const ProfileScreen: React.FC = () => {
               <Text style={[typography.caption, styles.infoLabel]}>EMPLOYEE / WORKER ID</Text>
               <Text style={[typography.bodyMedium, styles.infoValue]}>
                 {user?.workerId || user?.customId || user?.displayId || 'Nayra001'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.infoRow}>
+            <View style={styles.infoIconCol}>
+              <Icon name="flash-on" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.infoTextCol}>
+              <Text style={[typography.caption, styles.infoLabel]}>ASSIGNED SHIFT</Text>
+              <Text style={[typography.bodyMedium, styles.infoValue]}>
+                {shiftName || 'Not Assigned'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.infoRow}>
+            <View style={styles.infoIconCol}>
+              <Icon name="clock" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.infoTextCol}>
+              <Text style={[typography.caption, styles.infoLabel]}>SHIFT TIMING</Text>
+              <Text style={[typography.bodyMedium, styles.infoValue]}>
+                {shiftTime || 'Not Assigned'}
               </Text>
             </View>
           </View>

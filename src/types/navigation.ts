@@ -2,7 +2,7 @@
  * Navigation Parameter Lists
  */
 import { CustomerProfile } from './customer';
-import { Transaction } from './transaction';
+import { Transaction, FuelType, PaymentMode } from './transaction';
 
 export type AuthStackParamList = {
   Splash: undefined;
@@ -46,6 +46,8 @@ export type RootStackParamList = {
     fuelAmount: number;
     discountAmount: number;
     finalAmount: number;
+    fuelType?: FuelType;
+    paymentMode?: PaymentMode;
   };
   TransactionSuccess: {
     transaction: Transaction;
@@ -57,6 +59,8 @@ export type RootStackParamList = {
     fuelAmount: number;
     discountAmount: number;
     finalAmount: number;
+    fuelType?: FuelType;
+    paymentMode?: PaymentMode;
   };
   RedemptionSuccess: {
     transaction: Transaction;

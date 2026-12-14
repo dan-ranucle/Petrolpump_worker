@@ -42,6 +42,12 @@ import {
   IndianRupee,
   MapPin,
   Users,
+  Banknote,
+  Smartphone,
+  CreditCard,
+  Flame,
+  Droplet,
+  Clock,
   LucideIcon,
 } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
@@ -83,7 +89,13 @@ export type IconName =
   | 'badge'
   | 'rupee'
   | 'map-pin'
-  | 'users';
+  | 'users'
+  | 'banknote'
+  | 'smartphone'
+  | 'credit-card'
+  | 'flame'
+  | 'droplet'
+  | 'clock';
 
 interface IconProps {
   name: IconName;
@@ -131,6 +143,12 @@ const ICON_MAP: Record<IconName, LucideIcon> = {
   'map-pin': MapPin,
   rupee: IndianRupee,
   users: Users,
+  banknote: Banknote,
+  smartphone: Smartphone,
+  'credit-card': CreditCard,
+  flame: Flame,
+  droplet: Droplet,
+  clock: Clock,
 };
 
 export const Icon: React.FC<IconProps> = ({

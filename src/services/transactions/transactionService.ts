@@ -10,6 +10,8 @@ import {
   RedeemTransactionResponse,
   HistoryFilterParams,
   TodayStats,
+  FuelType,
+  PaymentMode,
 } from '../../types/transaction';
 
 export class TransactionService {
@@ -78,6 +80,16 @@ export class TransactionService {
       customerMobile: tx.customerMobile || tx.customer?.user?.mobile || tx.customer?.mobile || '',
       groupName: tx.groupName || tx.customer?.group?.groupName || tx.customer?.group?.name || '',
       groupType: tx.groupType || tx.customer?.group?.groupType || tx.customer?.group?.type || '',
+      fuelType: tx.fuelType || tx.fuel_type || undefined,
+      paymentMode:
+        tx.paymentMode ||
+        tx.payment_mode ||
+        tx.paymentMethod ||
+        tx.payment_method ||
+        tx.paymentType ||
+        tx.payment_type ||
+        tx.mode ||
+        undefined,
       discountPercentage: discPct,
       discountAmount: Number(discAmt.toFixed(2)),
       finalAmount: Number(finalAmt.toFixed(2)),
@@ -109,6 +121,8 @@ export class TransactionService {
     qrSessionId: string;
     fuelAmount: number;
     discountPercentage: number;
+    fuelType?: FuelType;
+    paymentMode?: PaymentMode;
   }): Promise<{
     customer: any;
     display: {
@@ -145,26 +159,7 @@ export class TransactionService {
 
     if (response.success && response.data?.transaction) {
       this.processedIdempotencyKeys.add(payload.idempotencyKey);
-      const tx = response.data.transaction as any;
-      const custCustomId = tx.customer?.customId || tx.customerCode || (tx.customerId && !/^[0-9a-fA-F-]{24,36}$/.test(tx.customerId) ? tx.customerId : 'cust001');
-      const wrkCustomId = tx.worker?.customId || tx.workerCode || (tx.workerId && !/^[0-9a-fA-F-]{24,36}$/.test(tx.workerId) ? tx.workerId : 'Nayra001');
-      const txCustomId = tx.customId || tx.displayId || tx.transactionCode || (tx.transactionId && !/^[0-9a-fA-F-]{24,36}$/.test(tx.transactionId) ? tx.transactionId : 'TXN00001');
-      return {
-        ...tx,
-        transactionId: txCustomId,
-        customerId: custCustomId,
-        workerId: wrkCustomId,
-        workerName: tx.workerName || tx.worker?.fullName || '',
-        fuelAmount: tx.amount || tx.fuelAmount || 0,
-        customerName: tx.customerName || tx.customer?.fullName || 'Unknown Customer',
-        customerMobile: tx.customerMobile || tx.customer?.user?.mobile || tx.customer?.mobile || 'N/A',
-        groupName: tx.groupName || tx.customer?.group?.name || 'Standard',
-        groupType: tx.groupType || tx.customer?.group?.type || 'N/A',
-        discountPercentage: tx.discountPercent || tx.discountPercentage || tx.customer?.group?.discountPercentage || 0,
-        discountAmount: tx.discountAmount || 0,
-        finalAmount: tx.finalAmount || 0,
-        branchName: tx.branchName || tx.petrolPumpName || 'Station',
-      } as Transaction;
+      return this.mapApiTransaction(response.data.transaction);
     }
 
     throw new Error(response.message || 'Failed to complete fuel redemption.');

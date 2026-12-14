@@ -9,6 +9,7 @@ import { TokenStorage } from '../auth/tokenStorage';
 export interface ApiResponse<T = any> {
   success: boolean;
   data?: T;
+  raw?: any;
   message?: string;
   error?: {
     code: string;
@@ -99,6 +100,7 @@ export class ApiClient {
       return {
         success: true,
         data: json?.data !== undefined ? json.data : json,
+        raw: json,
         message: json?.message,
         statusCode: response.status,
       };

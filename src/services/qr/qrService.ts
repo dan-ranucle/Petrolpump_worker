@@ -1,5 +1,5 @@
 /**
- * QR Code Validation & OTP Verification Service
+ * QR Code Validation Service
  * Validates dynamic 60-second rotating customer QR tokens against backend APIs.
  */
 import { apiClient } from '../api/apiClient';
@@ -41,32 +41,6 @@ export class QRService {
     const errCode = (response.error?.code as QRErrorCode) || 'SERVER_ERROR';
     console.log('[QR DEBUG] Translated Error Code:', errCode);
     throw this.createQRError(errCode, response.message || 'QR Validation failed');
-  }
-
-  /**
-   * Verify Customer OTP for discount redemption via API
-   */
-  static async verifyOTP(payload: {
-    customerId: string;
-    qrSessionId: string;
-    otp: string;
-  }): Promise<{ success: boolean; message: string }> {
-    const trimmedOtp = payload.otp.trim();
-    if (!trimmedOtp) {
-      throw new Error('Please enter the OTP provided by the customer.');
-    }
-
-    const response = await apiClient.post<{ success: boolean; message: string }>('/qr/verify-otp', {
-      customerId: payload.customerId,
-      qrSessionId: payload.qrSessionId,
-      otp: trimmedOtp,
-    });
-
-    if (response.success && response.data) {
-      return response.data;
-    }
-
-    throw new Error(response.message || 'OTP verification failed.');
   }
 
   /**
