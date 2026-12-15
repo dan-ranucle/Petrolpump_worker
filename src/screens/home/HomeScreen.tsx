@@ -27,6 +27,7 @@ import { Transaction, TodayStats } from '../../types/transaction';
 import { Icon } from '../../components/common/Icon';
 import { TransactionCard } from '../../components/transaction/TransactionCard';
 import { Loading } from '../../components/common/Loading';
+import { AdTicker } from '../../components/common/AdTicker';
 import { EmptyState } from '../../components/common/EmptyState';
 import { RootStackParamList } from '../../types/navigation';
 
@@ -129,6 +130,7 @@ export const HomeScreen: React.FC = () => {
       <StatusBar barStyle="light-content" backgroundColor={colors.primaryDark} />
 
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
@@ -331,6 +333,7 @@ export const HomeScreen: React.FC = () => {
           />
         )}
       </ScrollView>
+      <AdTicker />
     </View>
   );
 };

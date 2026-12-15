@@ -1,57 +1,96 @@
 /**
- * In-App Notification Context
- * Alerts the worker of real-time transactions, account updates & admin broadcasts.
+ * Notification Context (Worker App)
+ * Integrates FCM device token lifecycle, foreground/background/tap handlers,
+ * and /api/v1/worker/notifications/* inbox APIs into the existing Worker architecture.
  */
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { useAuth } from './AuthContext';
 import { NotificationService, AppNotification } from '../services/notifications/notificationService';
 
 interface NotificationContextType {
   notifications: AppNotification[];
   unreadCount: number;
+  loading: boolean;
   latestNotification: AppNotification | null;
-  dismissLatest: () => void;
-  markAsRead: (id: string) => void;
+  refreshNotifications: () => Promise<void>;
+  dismissLatestNotification: () => void;
+  markAsRead: (id: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { isAuthenticated, isPendingApproval } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(false);
   const [latestNotification, setLatestNotification] = useState<AppNotification | null>(null);
 
-  useEffect(() => {
-    NotificationService.init();
-    setNotifications(NotificationService.getNotifications());
-
-    const unsubscribe = NotificationService.subscribe(newNotif => {
-      setNotifications(prev => [newNotif, ...prev]);
-      setLatestNotification(newNotif);
-    });
-
-    return () => unsubscribe();
+  const refreshNotifications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await NotificationService.fetchNotifications();
+      setNotifications(list);
+    } catch (err) {
+      console.warn('[WorkerNotifications] Failed to fetch inbox:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const dismissLatest = () => {
+  useEffect(() => {
+    if (!isAuthenticated || isPendingApproval) {
+      setNotifications([]);
+      setLatestNotification(null);
+      return;
+    }
+
+    void NotificationService.registerDeviceToken();
+    void refreshNotifications();
+
+    const stopListeners = NotificationService.startPushListeners((incoming) => {
+      setLatestNotification(incoming);
+      void refreshNotifications();
+    });
+
+    return () => {
+      stopListeners();
+    };
+  }, [isAuthenticated, isPendingApproval, refreshNotifications]);
+
+  const dismissLatestNotification = useCallback(() => {
     setLatestNotification(null);
-  };
+  }, []);
 
-  const markAsRead = (id: string) => {
-    NotificationService.markAsRead(id);
-    setNotifications(prev =>
-      prev.map(n => (n.id === id ? { ...n, read: true } : n))
-    );
-  };
+  const markAsRead = useCallback(async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    const ok = await NotificationService.markAsRead(id);
+    if (!ok) {
+      void refreshNotifications();
+    }
+  }, [refreshNotifications]);
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const markAllAsRead = useCallback(async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const ok = await NotificationService.markAllAsRead();
+    if (!ok) {
+      void refreshNotifications();
+    }
+  }, [refreshNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <NotificationContext.Provider
       value={{
         notifications,
         unreadCount,
+        loading,
         latestNotification,
-        dismissLatest,
+        refreshNotifications,
+        dismissLatestNotification,
         markAsRead,
+        markAllAsRead,
       }}
     >
       {children}

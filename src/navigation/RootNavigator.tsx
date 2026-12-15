@@ -20,6 +20,11 @@ import TransactionDetailsScreen from '../screens/history/TransactionDetailsScree
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import ChangePasswordScreen from '../screens/profile/ChangePasswordScreen';
+import NotificationsScreen from '../screens/notifications/NotificationsScreen';
+import {
+  navigationRef,
+  flushPendingNotificationNavigation,
+} from './navigationRef';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -27,7 +32,7 @@ export const RootNavigator: React.FC = () => {
   const { isLoading, isAuthenticated, isPendingApproval, user } = useAuth();
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef} onReady={flushPendingNotificationNavigation}>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -93,6 +98,10 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen
               name="ChangePassword"
               component={ChangePasswordScreen}
+            />
+            <Stack.Screen
+              name="Notifications"
+              component={NotificationsScreen}
             />
           </>
         )}
