@@ -75,4 +75,7 @@ export type RootStackParamList = {
   Profile: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
+
+  // Notifications
+  Notifications: { selectedNotificationId?: string } | undefined;
 };

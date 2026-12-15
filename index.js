@@ -2,8 +2,29 @@
  * @format
  */
 
-import {AppRegistry} from 'react-native';
+import { AppRegistry } from 'react-native';
+import messaging from '@react-native-firebase/messaging';
+import notifee, { EventType } from '@notifee/react-native';
 import App from './App';
-import {name as appName} from './app.json';
+import { name as appName } from './app.json';
+import { NotificationService } from './src/services/notifications/notificationService';
+
+// Background & terminated FCM handler (must be registered outside React lifecycle).
+// Only display a local Notifee notification for data-only messages (including actionable pushes)
+// to avoid duplicate OS notifications.
+messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+  if (!remoteMessage.notification && remoteMessage.data) {
+    await NotificationService.displayForegroundNotification(remoteMessage);
+  }
+});
+
+notifee.onBackgroundEvent(async ({ type, detail }) => {
+  if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
+    NotificationService.handleInteraction(detail.notification?.data, detail.pressAction?.id);
+    if (detail.notification?.id) {
+      await notifee.cancelNotification(detail.notification.id);
+    }
+  }
+});
 
 AppRegistry.registerComponent(appName, () => App);

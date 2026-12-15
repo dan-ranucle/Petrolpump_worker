@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1035406419144",
+    "project_id": "petrolpump-78d70",
+    "storage_bucket": "petrolpump-78d70.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1035406419144:android:64757ea50f843fe55db1fd",
+        "android_client_info": {
+          "package_name": "com.petrolpumpapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKs35vULHoPLvpn064pgGTdOQHiy5FvYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1035406419144:android:7dd36487ce64ee485db1fd",
+        "android_client_info": {
+          "package_name": "com.petrolpumpworkerapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKs35vULHoPLvpn064pgGTdOQHiy5FvYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

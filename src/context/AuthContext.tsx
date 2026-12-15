@@ -5,6 +5,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { TokenStorage } from '../services/auth/tokenStorage';
 import { AuthService } from '../services/auth/authService';
+import { NotificationService } from '../services/notifications/notificationService';
 import {
   WorkerUser,
   LoginCredentials,
@@ -83,6 +84,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = async (): Promise<void> => {
     setIsLoading(true);
     try {
+      // Unregister FCM token while auth token is still valid, then clear session
+      await NotificationService.unregisterDeviceToken();
       await AuthService.logout();
       setToken(null);
       setUser(null);
