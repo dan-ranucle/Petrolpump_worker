@@ -3,7 +3,7 @@
  * Integrates Firebase Cloud Messaging (FCM), Notifee foreground display,
  * device token lifecycle, and /api/v1/worker/notifications/* backend APIs.
  */
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging, { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
@@ -28,6 +28,9 @@ export interface AppNotification {
   body: string;
   message?: string;
   data?: Record<string, any> | null;
+  actionType?: string | null;
+  actionStatus?: string | null;
+  actions?: Array<{ id?: string; label?: string; actionType?: string }> | null;
   receivedAt: string;
   read: boolean;
 }
@@ -44,7 +47,7 @@ export interface WorkerRegisteredDevice {
 
 type NotificationListener = (notification: AppNotification) => void;
 
-const WORKER_SUPPORTED_ACTIONS = new Set(['VIEW_DETAILS']);
+const WORKER_SUPPORTED_ACTIONS = new Set(['VIEW_DETAILS', 'OPEN_LINK', 'ACKNOWLEDGE']);
 
 const parseWorkerAndroidActions = (data?: Record<string, any>) => {
   if (!data?.actions) return undefined;
@@ -60,7 +63,7 @@ const parseWorkerAndroidActions = (data?: Record<string, any>) => {
 
   const actions = parsed
     .filter((item) => item && WORKER_SUPPORTED_ACTIONS.has(String(item.actionType || item.id).toUpperCase()))
-    .slice(0, 2)
+    .slice(0, 3)
     .map((item) => {
       const id = String(item.actionType || item.id).toUpperCase();
       return {
@@ -82,6 +85,9 @@ const mapBackendNotification = (raw: any): AppNotification => ({
   body: raw.message || raw.body || '',
   message: raw.message || raw.body || '',
   data: raw.data ?? null,
+  actionType: raw.actionType ?? null,
+  actionStatus: raw.actionStatus ?? null,
+  actions: Array.isArray(raw.actions) ? raw.actions : null,
   receivedAt: raw.createdAt || raw.receivedAt || new Date().toISOString(),
   read: Boolean(raw.read),
 });
@@ -230,6 +236,8 @@ export class NotificationService {
       data: remoteMessage.data as Record<string, string> | undefined,
       android: {
         channelId,
+        smallIcon: 'ic_stat_fuel',
+        color: '#0B96CD',
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
         ...(androidActions ? { actions: androidActions } : {}),
@@ -256,6 +264,15 @@ export class NotificationService {
 
     if (notificationId && resolvedAction && WORKER_SUPPORTED_ACTIONS.has(resolvedAction)) {
       void this.executeAction(notificationId, resolvedAction);
+    }
+    if (resolvedAction === 'ACKNOWLEDGE') {
+      return;
+    }
+    if (resolvedAction === 'OPEN_LINK' && typeof data?.linkUrl === 'string' && data.linkUrl.trim()) {
+      const raw = data.linkUrl.trim();
+      const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      Linking.openURL(url).catch(() => {});
+      return;
     }
     navigateFromNotification(data, resolvedAction);
   }
