@@ -14,6 +14,8 @@ import {
   Easing,
   StatusBar,
   Dimensions,
+  InteractionManager,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,8 +40,9 @@ export const QRScannerScreen: React.FC = () => {
   const isFocused = useIsFocused();
   const { user } = useAuth();
 
-  // Permission states
+  // Permission & camera mount states
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [flashOn, setFlashOn] = useState<boolean>(false);
 
   // Validation states
@@ -64,6 +67,26 @@ export const QRScannerScreen: React.FC = () => {
       verifyPerms();
     }
   }, [isFocused, verifyPerms]);
+
+  // Wait for navigation transition to complete before mounting native CameraX surface
+  // so Android does not hang/freeze on a black screen when opening Scan QR.
+  useEffect(() => {
+    if (!isFocused || !hasPermission) {
+      setCameraReady(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(() => {
+        setCameraReady(true);
+      }, 180);
+    });
+    return () => {
+      task.cancel();
+      if (timer) clearTimeout(timer);
+      setCameraReady(false);
+    };
+  }, [isFocused, hasPermission]);
 
   useEffect(() => {
     // Start scanner laser loop
@@ -153,8 +176,8 @@ export const QRScannerScreen: React.FC = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primaryDark} />
 
-      {/* Live Camera View (Active when focused & permitted) */}
-      {isFocused && hasPermission && (
+      {/* Live Camera View (Mounted only after navigation transition settles) */}
+      {isFocused && hasPermission && cameraReady ? (
         <Camera
           style={StyleSheet.absoluteFill}
           cameraType={CameraType.Back}
@@ -168,6 +191,11 @@ export const QRScannerScreen: React.FC = () => {
           torchMode={flashOn ? 'on' : 'off'}
           showFrame={false}
         />
+      ) : (
+        <View style={styles.cameraLoadingWrap}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={styles.cameraLoadingText}>Starting camera...</Text>
+        </View>
       )}
 
       {/* Dark Translucent Framing Overlay */}
@@ -304,7 +332,19 @@ export const QRScannerScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#052333',
+  },
+  cameraLoadingWrap: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#052333',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  cameraLoadingText: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 14,
+    fontWeight: '600',
   },
   overlayContainer: {
     ...StyleSheet.absoluteFillObject,

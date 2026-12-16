@@ -17,7 +17,9 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Bell } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, borderRadius, shadows } from '../../theme/spacing';
@@ -34,6 +36,7 @@ import { RootStackParamList } from '../../types/navigation';
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, refreshProfile } = useAuth();
+  const { unreadCount, refreshNotifications } = useNotifications();
   const { shiftName, shiftTime } = getWorkerShiftDetails(user);
 
   const [stats, setStats] = useState<TodayStats>({
@@ -103,7 +106,8 @@ export const HomeScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       loadDashboardData();
-    }, [])
+      void refreshNotifications();
+    }, [refreshNotifications])
   );
 
   const onRefresh = () => {
@@ -174,6 +178,23 @@ export const HomeScreen: React.FC = () => {
                 {user?.fullName || 'Worker Attendant'}
               </Text>
             </View>
+
+            <TouchableOpacity
+              style={styles.notifBellBtn}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('Notifications')}
+              accessibilityRole="button"
+              accessibilityLabel="Open Notifications"
+            >
+              <Bell size={22} color="#FFFFFF" />
+              {unreadCount > 0 && (
+                <View style={styles.notifBadge}>
+                  <Text style={styles.notifBadgeText}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
 
           {/* Assigned Shift & Shift Timing Bar (fetched via /worker-app/profile) */}
@@ -357,6 +378,37 @@ const styles = StyleSheet.create({
   workerMeta: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  notifBellBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
+    position: 'relative',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.primaryDark,
+  },
+  notifBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
   avatarTouchable: {
     position: 'relative',

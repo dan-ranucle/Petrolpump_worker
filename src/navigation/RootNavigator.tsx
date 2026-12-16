@@ -10,7 +10,6 @@ import { useAuth } from '../context/AuthContext';
 import SplashScreen from '../screens/auth/SplashScreen';
 import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
-import PendingApprovalScreen from '../screens/auth/PendingApprovalScreen';
 import QRScannerScreen from '../screens/scanner/QRScannerScreen';
 import CustomerDetailsScreen from '../screens/scanner/CustomerDetailsScreen';
 import FuelAmountScreen from '../screens/scanner/FuelAmountScreen';
@@ -29,7 +28,7 @@ import {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const RootNavigator: React.FC = () => {
-  const { isLoading, isAuthenticated, isPendingApproval, user } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
 
   return (
     <NavigationContainer ref={navigationRef} onReady={flushPendingNotificationNavigation}>
@@ -43,15 +42,6 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="Auth" component={SplashScreen} />
         ) : !isAuthenticated ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
-        ) : isPendingApproval ? (
-          <Stack.Screen
-            name="PendingApproval"
-            component={PendingApprovalScreen}
-            initialParams={{
-              workerName: user?.fullName,
-              workerId: user?.workerId,
-            }}
-          />
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabNavigator} />
