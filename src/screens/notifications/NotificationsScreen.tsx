@@ -121,7 +121,7 @@ export const NotificationsScreen: React.FC = () => {
           unreadCount > 0 ? (
             <TouchableOpacity onPress={() => void markAllAsRead()} style={styles.markAllBtn}>
               <CheckCheck size={16} color="#FFFFFF" />
-              <Text style={styles.markAllText}>Read all</Text>
+              <Text style={styles.markAllText}></Text>
             </TouchableOpacity>
           ) : undefined
         }

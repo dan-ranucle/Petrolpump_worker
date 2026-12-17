@@ -12,6 +12,7 @@ import { navigateFromNotification } from '../../navigation/navigationRef';
 
 const STORED_FCM_TOKEN_KEY = '@worker_fcm_token';
 const ANDROID_CHANNEL_ID = 'fuelpoint_worker_default';
+const ANDROID_NOTIFICATION_ICON = 'ic_notification';
 
 export type NotificationType =
   | 'ACCOUNT_APPROVED'
@@ -236,7 +237,7 @@ export class NotificationService {
       data: remoteMessage.data as Record<string, string> | undefined,
       android: {
         channelId,
-        smallIcon: 'ic_stat_fuel',
+        smallIcon: ANDROID_NOTIFICATION_ICON,
         color: '#0B96CD',
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
