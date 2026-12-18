@@ -1,6 +1,7 @@
 /**
  * Navigation Parameter Lists
  */
+import { NavigatorScreenParams } from '@react-navigation/native';
 import { CustomerProfile } from './customer';
 import { Transaction, FuelType, PaymentMode } from './transaction';
 
@@ -25,7 +26,7 @@ export type RootStackParamList = {
   PendingApproval: { workerName?: string; workerId?: string };
   
   // Main
-  MainTabs: undefined;
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   
   // Scanner & Redemption Flow
   QRScanner: undefined;

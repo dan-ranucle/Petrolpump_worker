@@ -2,9 +2,9 @@
  * Transaction Success Screen
  * Displays green success confirmation, digital pump receipt, and quick Scan Next Customer CTA.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, BackHandler } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { CommonActions, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -22,21 +22,34 @@ export const TransactionSuccessScreen: React.FC = () => {
   const { transaction } = route.params;
 
   const handleScanNext = () => {
-    navigation.replace('QRScanner');
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: 'MainTabs', params: { screen: 'HomeTab' } },
+          { name: 'QRScanner' },
+        ],
+      }),
+    );
   };
 
-  const handleGoHome = () => {
-    navigation.replace('MainTabs');
-  };
+  const handleGoHome = useCallback(() => {
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs', params: { screen: 'HomeTab' } }],
+      }),
+    );
+  }, [navigation]);
 
   useEffect(() => {
     const onBackPress = () => {
       handleGoHome();
       return true;
     };
-    BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => BackHandler.removeEventListener('hardwareBackPress', onBackPress);
-  }, []);
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [handleGoHome]);
 
   return (
     <View style={styles.container}>
