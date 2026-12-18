@@ -12,17 +12,23 @@ import { name as appName } from './app.json';
 import { NotificationService } from './src/services/notifications/notificationService';
 
 // Background & terminated FCM handler (must be registered outside React lifecycle).
-// Only display a local Notifee notification for data-only messages (including actionable pushes)
-// to avoid duplicate OS notifications.
+// Display Notifee notification for data-only pushes AND replace any plain OS FCM banner
+// when the payload includes action buttons so actions appear even when app is closed.
 messaging().setBackgroundMessageHandler(async (remoteMessage) => {
-  if (!remoteMessage.notification && remoteMessage.data) {
-    await NotificationService.displayForegroundNotification(remoteMessage);
+  if (!remoteMessage.data) return;
+  const shouldReplaceSystemBanner =
+    Boolean(remoteMessage.notification) &&
+    NotificationService.hasActionButtons(remoteMessage.data);
+  if (!remoteMessage.notification || shouldReplaceSystemBanner) {
+    await NotificationService.displayForegroundNotification(remoteMessage, {
+      replaceSystemBanner: shouldReplaceSystemBanner,
+    });
   }
 });
 
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
-    NotificationService.handleInteraction(detail.notification?.data, detail.pressAction?.id);
+    await NotificationService.handleInteraction(detail.notification?.data, detail.pressAction?.id);
     if (detail.notification?.id) {
       await notifee.cancelNotification(detail.notification.id);
     }

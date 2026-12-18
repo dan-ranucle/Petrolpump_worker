@@ -9,7 +9,7 @@ const rawApiUrl = process.env.API_URL || '';
 export const API_URL = rawApiUrl;
 
 export const CONFIG = {
-  APP_NAME: 'PetrolPump Worker',
+  APP_NAME: 'Vardan FuelOps',
   APP_VERSION: '1.0.0',
   
   // API URL - Sourced from environment variable, ensuring /worker-app namespace

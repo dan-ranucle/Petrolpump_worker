@@ -4,7 +4,7 @@ import { View, Text, StyleSheet } from 'react-native';
 const HomeScreen = () => {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Fuel App</Text>
+      <Text style={styles.title}>Vardan FuelOps</Text>
       <Text style={styles.subtitle}>React Native Android + iOS Setup Complete</Text>
     </View>
   );

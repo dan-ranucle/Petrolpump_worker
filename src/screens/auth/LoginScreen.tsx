@@ -2,7 +2,7 @@
  * Worker Login Screen
  * Supports Email or Mobile identifier, password visibility toggle, validation & error handling.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,6 +39,15 @@ export const LoginScreen: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [mobileError, setMobileError] = useState('');
   const [otpError, setOtpError] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setResendCooldown(prev => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleSendOtp = async () => {
     setErrorMessage('');
@@ -52,9 +62,7 @@ export const LoginScreen: React.FC = () => {
       const otpCode = res.otp || res.mockOtpForTesting || '';
       setReceivedOtp(otpCode);
       setOtpSent(true);
-      if (otpCode) {
-        Alert.alert('OTP Received', `OTP sent to ${mobileNumber.trim()}: ${otpCode}`);
-      }
+      setResendCooldown(30);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to send OTP.');
     } finally {
@@ -76,8 +84,6 @@ export const LoginScreen: React.FC = () => {
         otp: otp.trim()
       });
 
-      Alert.alert('Success', 'Login Successful!');
-
       if (user.accountStatus === 'pending_approval') {
         navigation.replace('PendingApproval', {
           workerName: user.fullName,
@@ -93,17 +99,13 @@ export const LoginScreen: React.FC = () => {
   };
 
   const handleResendOtp = async () => {
+    if (resendCooldown > 0 || loading) return;
     try {
       setLoading(true);
       const res = await AuthService.requestOtp(mobileNumber.trim());
       const otpCode = res.otp || res.mockOtpForTesting || '';
       setReceivedOtp(otpCode);
-      Alert.alert(
-        'OTP Sent',
-        otpCode
-          ? `New OTP for ${mobileNumber.trim()}: ${otpCode}`
-          : 'A new OTP has been sent to your mobile number.'
-      );
+      setResendCooldown(30);
     } catch (error: any) {
       Alert.alert('Error', error.message);
     } finally {
@@ -123,11 +125,15 @@ export const LoginScreen: React.FC = () => {
         {/* Top Header Section */}
         <View style={styles.header}>
           <View style={styles.logoBadge}>
-            <Icon name="fuel" size={36} color={colors.accent} />
+            <Image
+              source={require('../../assets/logo.png')}
+              style={styles.logoImage}
+              resizeMode="cover"
+            />
           </View>
-          <Text style={[typography.h1, styles.title]}>Worker Terminal</Text>
+          <Text style={[typography.h1, styles.title]}>Vardan FuelOps</Text>
           <Text style={[typography.bodyMedium, styles.subtitle]}>
-            Sign in to scan customer QR codes & process fuel discounts
+            Worker Terminal · Sign in to scan customer QR codes & process fuel discounts
           </Text>
         </View>
 
@@ -215,6 +221,7 @@ export const LoginScreen: React.FC = () => {
                   setOtpSent(false);
                   setOtp('');
                   setReceivedOtp('');
+                  setResendCooldown(0);
                 }}
                 style={styles.forgotPassBtn}
               >
@@ -228,9 +235,20 @@ export const LoginScreen: React.FC = () => {
                 loading={loading}
                 style={styles.loginBtn}
               />
-              <TouchableOpacity onPress={handleResendOtp} style={{ marginTop: 25 }}>
-                <Text style={{ color: '#007BFF', textAlign: 'center', fontWeight: '600' }}>
-                  Didn't receive the code? Resend OTP
+              <TouchableOpacity
+                onPress={handleResendOtp}
+                disabled={resendCooldown > 0 || loading}
+                style={styles.resendBtn}
+              >
+                <Text
+                  style={[
+                    styles.resendText,
+                    resendCooldown > 0 && styles.resendTextDisabled,
+                  ]}
+                >
+                  {resendCooldown > 0
+                    ? `Didn't receive the code? Resend OTP in ${resendCooldown}s`
+                    : "Didn't receive the code? Resend OTP"}
                 </Text>
               </TouchableOpacity>
             </>
@@ -260,16 +278,21 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   logoBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: colors.primary,
+    width: 80,
+    height: 80,
+    borderRadius: 20,
+    backgroundColor: '#09172A',
     borderWidth: 2,
-    borderColor: colors.accent,
+    borderColor: '#F5821F',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
     marginBottom: spacing.md,
     ...shadows.glowAmber,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     color: colors.textInverse,
@@ -353,11 +376,24 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   forgotPassText: {
-    color: colors.primary,
-    fontWeight: '600',
+    color: colors.accent,
+    fontWeight: '700',
   },
   loginBtn: {
     marginBottom: spacing.lg,
+  },
+  resendBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  resendText: {
+    color: colors.accent,
+    textAlign: 'center',
+    fontWeight: '700',
+  },
+  resendTextDisabled: {
+    color: colors.textMuted,
+    fontWeight: '600',
   },
   demoSection: {
     borderTopWidth: 1,

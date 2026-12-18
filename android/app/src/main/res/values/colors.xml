@@ -1,4 +1,5 @@
 <resources>
-    <color name="notification_accent">#0B96CD</color>
-    <color name="launch_bg">#052333</color>
+    <color name="notification_accent">#F5821F</color>
+    <color name="launch_bg">#09172A</color>
+    <color name="ic_launcher_background">#09172A</color>
 </resources>

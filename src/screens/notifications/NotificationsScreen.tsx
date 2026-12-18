@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   FlatList,
+  Image,
   Linking,
   Modal,
   RefreshControl,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { Bell, Check, CheckCheck, ExternalLink, Eye, Fuel, Megaphone, Receipt, X } from 'lucide-react-native';
+import { Bell, Check, CheckCheck, ExternalLink, Eye, Megaphone, Receipt, X } from 'lucide-react-native';
 import { Header } from '../../components/common/Header';
 import { useNotifications } from '../../context/NotificationContext';
 import { AppNotification, NotificationService } from '../../services/notifications/notificationService';
@@ -147,7 +148,11 @@ export const NotificationsScreen: React.FC = () => {
           >
             <View style={styles.row}>
               <View style={styles.fuelIconBadge}>
-                <Fuel size={16} color="#0284C7" />
+                <Image
+                  source={require('../../assets/logo.png')}
+                  style={styles.notificationLogo}
+                  resizeMode="cover"
+                />
               </View>
               <Text style={styles.title} numberOfLines={2}>
                 {item.title}
@@ -363,9 +368,14 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#E0F2FE',
+    backgroundColor: '#09172A',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  notificationLogo: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     flex: 1,
