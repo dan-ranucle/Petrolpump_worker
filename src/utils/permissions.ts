@@ -14,8 +14,8 @@ export const requestCameraPermission = async (): Promise<boolean> => {
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.CAMERA,
         {
-          title: 'PetrolPump Camera Permission',
-          message: 'Worker app needs access to your camera to scan customer QR codes for fuel discounts.',
+          title: 'Vardan FuelOps Camera Permission',
+          message: 'Vardan FuelOps needs access to your camera to scan customer QR codes for fuel discounts.',
           buttonNeutral: 'Ask Me Later',
           buttonNegative: 'Cancel',
           buttonPositive: 'OK',

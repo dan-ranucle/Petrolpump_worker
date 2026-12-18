@@ -3,14 +3,13 @@
  * Petrol Pump Worker App branded launch screen with automated session restoration.
  */
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, ActivityIndicator, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
-import { Icon } from '../../components/common/Icon';
 import { RootStackParamList } from '../../types/navigation';
 
 export const SplashScreen: React.FC = () => {
@@ -40,9 +39,13 @@ export const SplashScreen: React.FC = () => {
 
       <View style={styles.brandContainer}>
         <View style={styles.logoCircle}>
-          <Icon name="fuel" size={48} color={colors.accent} />
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.logoImage}
+            resizeMode="cover"
+          />
         </View>
-        <Text style={[typography.h1, styles.appTitle]}>PETROLPUMP</Text>
+        <Text style={[typography.h1, styles.appTitle]}>VARDAN FUELOPS</Text>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>WORKER PORTAL</Text>
         </View>
@@ -76,16 +79,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.primary,
-    borderWidth: 3,
-    borderColor: colors.accent,
+    width: 104,
+    height: 104,
+    borderRadius: 24,
+    backgroundColor: '#09172A',
+    borderWidth: 2,
+    borderColor: '#F5821F',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
     marginBottom: spacing.lg,
     elevation: 8,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   appTitle: {
     color: colors.textPrimary,
