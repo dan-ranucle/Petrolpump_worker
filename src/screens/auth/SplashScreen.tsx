@@ -79,9 +79,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoCircle: {
-    width: 104,
-    height: 104,
-    borderRadius: 24,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
     backgroundColor: '#09172A',
     borderWidth: 2,
     borderColor: '#F5821F',

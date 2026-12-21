@@ -54,6 +54,9 @@ export interface WorkerRegisteredDevice {
 
 type NotificationListener = (notification: AppNotification) => void;
 
+export const isForceLogoutPush = (data?: Record<string, any> | null): boolean =>
+  data?.type === 'ACCOUNT_INACTIVE' || data?.actionType === 'FORCE_LOGOUT';
+
 const WORKER_SUPPORTED_ACTIONS = new Set(['VIEW_DETAILS', 'OPEN_LINK', 'ACKNOWLEDGE']);
 
 interface ParsedAction {
@@ -411,9 +414,20 @@ export class NotificationService {
    * Subscribes to foreground messages, token refreshes, background-opened taps,
    * and terminated-state initial notification. Returns cleanup function.
    */
-  static startPushListeners(onIncoming?: (notif: AppNotification) => void): () => void {
+  static startPushListeners(
+    onIncoming?: (notif: AppNotification) => void,
+    onForceLogout?: (message?: string) => void,
+  ): () => void {
     const unsubMessage = messaging().onMessage(async (remoteMessage) => {
       try {
+        if (isForceLogoutPush(remoteMessage.data as Record<string, any> | undefined)) {
+          const msg =
+            typeof remoteMessage.data?.message === 'string' && remoteMessage.data.message.trim()
+              ? remoteMessage.data.message.trim()
+              : 'Your account is inactive. Please contact the administrator.';
+          onForceLogout?.(msg);
+          return;
+        }
         await this.displayForegroundNotification(remoteMessage);
         const mapped: AppNotification = {
           id: remoteMessage.messageId || `fcm-${Date.now()}`,

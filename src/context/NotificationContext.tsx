@@ -21,7 +21,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isPendingApproval } = useAuth();
+  const { isAuthenticated, isPendingApproval, forceLogout } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [latestNotification, setLatestNotification] = useState<AppNotification | null>(null);
@@ -48,15 +48,20 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     void NotificationService.registerDeviceToken();
     void refreshNotifications();
 
-    const stopListeners = NotificationService.startPushListeners((incoming) => {
-      setLatestNotification(incoming);
-      void refreshNotifications();
-    });
+    const stopListeners = NotificationService.startPushListeners(
+      (incoming) => {
+        setLatestNotification(incoming);
+        void refreshNotifications();
+      },
+      (msg) => {
+        void forceLogout(msg);
+      },
+    );
 
     return () => {
       stopListeners();
     };
-  }, [isAuthenticated, isPendingApproval, refreshNotifications]);
+  }, [isAuthenticated, isPendingApproval, refreshNotifications, forceLogout]);
 
   const dismissLatestNotification = useCallback(() => {
     setLatestNotification(null);

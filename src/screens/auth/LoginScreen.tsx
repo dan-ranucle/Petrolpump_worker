@@ -13,6 +13,7 @@ import {
   Platform,
   Alert,
   Image,
+  StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -29,7 +30,7 @@ import { AuthStackParamList } from '../../types/navigation';
 
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
-  const { login } = useAuth();
+  const { login, authNotice, clearAuthNotice } = useAuth();
 
   const [mobileNumber, setMobileNumber] = useState('');
   const [otp, setOtp] = useState('');
@@ -40,6 +41,17 @@ export const LoginScreen: React.FC = () => {
   const [mobileError, setMobileError] = useState('');
   const [otpError, setOtpError] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (authNotice) {
+      setErrorMessage(authNotice);
+      setOtpSent(false);
+      setOtp('');
+      setReceivedOtp('');
+      setResendCooldown(0);
+      clearAuthNotice();
+    }
+  }, [authNotice, clearAuthNotice]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -91,6 +103,7 @@ export const LoginScreen: React.FC = () => {
         });
       }
     } catch (err: any) {
+      setErrorMessage(err.message || 'Login failed. Please try again.');
       Alert.alert('Login Failed', err.message);
       setOtp('');
     } finally {
@@ -118,6 +131,7 @@ export const LoginScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
+      <StatusBar barStyle="light-content" backgroundColor="#0A344D" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -185,7 +199,7 @@ export const LoginScreen: React.FC = () => {
                   style={styles.otpBanner}
                 >
                   <View style={styles.otpBannerIcon}>
-                    <Icon name="smartphone" size={18} color={colors.accentDark} />
+                    <Icon name="smartphone" size={18} color="#C25E00" />
                   </View>
                   <View style={styles.otpBannerTexts}>
                     <Text style={[typography.caption, styles.otpBannerLabel]}>
@@ -265,7 +279,7 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.primaryDark,
+    backgroundColor: '#0A344D',
   },
   scrollContent: {
     flexGrow: 1,
@@ -278,37 +292,41 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   logoBadge: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
+    width: 84,
+    height: 84,
+    borderRadius: 22,
     backgroundColor: '#09172A',
     borderWidth: 2,
-    borderColor: '#F5821F',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
-    marginBottom: spacing.md,
-    ...shadows.glowAmber,
+    marginBottom: 20,
   },
   logoImage: {
     width: '100%',
     height: '100%',
   },
   title: {
-    color: colors.textInverse,
+    color: '#FFFFFF',
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
   subtitle: {
-    color: colors.textInverseSecondary,
+    color: '#FFFFFF',
+    opacity: 0.8,
     textAlign: 'center',
     maxWidth: 290,
   },
   formCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xxl,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: spacing.xl,
-    ...shadows.lg,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -329,10 +347,10 @@ const styles = StyleSheet.create({
   otpBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.accentSubtle,
+    backgroundColor: '#FFF7ED',
     borderWidth: 1.5,
-    borderColor: colors.accent,
-    borderRadius: borderRadius.lg,
+    borderColor: '#F5841F',
+    borderRadius: 14,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
@@ -340,7 +358,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: spacing.sm,
@@ -349,24 +367,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   otpBannerLabel: {
-    color: colors.accentDark,
+    color: '#C25E00',
     fontWeight: '700',
     fontSize: 11,
   },
   otpBannerCode: {
-    color: colors.primaryDark,
+    color: '#09172A',
     fontWeight: '800',
     letterSpacing: 3,
     marginTop: 1,
   },
   otpTapPill: {
-    backgroundColor: colors.accent,
+    backgroundColor: '#F5841F',
     paddingVertical: 5,
     paddingHorizontal: spacing.sm,
     borderRadius: borderRadius.round,
   },
   otpTapPillText: {
-    color: colors.textInverse,
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -376,18 +394,21 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   forgotPassText: {
-    color: colors.accent,
+    color: '#18A0E4',
     fontWeight: '700',
   },
   loginBtn: {
     marginBottom: spacing.lg,
+    backgroundColor: '#18A0E4',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   resendBtn: {
     marginTop: spacing.md,
     paddingVertical: spacing.xs,
   },
   resendText: {
-    color: colors.accent,
+    color: '#18A0E4',
     textAlign: 'center',
     fontWeight: '700',
   },

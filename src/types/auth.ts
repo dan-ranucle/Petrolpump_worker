@@ -49,6 +49,8 @@ export interface WorkerUser {
   startTime?: string | null;
   endTime?: string | null;
   accountStatus: AccountStatus;
+  status?: string;
+  user?: { status?: string };
   createdAt: string;
   updatedAt: string;
 }
