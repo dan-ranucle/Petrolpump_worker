@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
@@ -35,6 +36,7 @@ import { RootStackParamList } from '../../types/navigation';
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const insets = useSafeAreaInsets();
   const { user, refreshProfile } = useAuth();
   const { unreadCount, refreshNotifications } = useNotifications();
   const { shiftName, shiftTime } = getWorkerShiftDetails(user);
@@ -146,7 +148,7 @@ export const HomeScreen: React.FC = () => {
         }
       >
         {/* Top Worker Profile & Branch Bar */}
-        <View style={styles.headerHero}>
+        <View style={[styles.headerHero, { paddingTop: Math.max(insets.top + spacing.md, spacing.lg) }]}>
           <View style={styles.workerMeta}>
             {/* Clickable Profile Avatar Button */}
             <TouchableOpacity

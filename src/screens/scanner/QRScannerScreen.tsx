@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, CameraType } from 'react-native-camera-kit';
 import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
@@ -38,6 +39,7 @@ const SCAN_FRAME_SIZE = Math.min(width * 0.72, 280);
 export const QRScannerScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isFocused = useIsFocused();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
   // Permission & camera mount states
@@ -201,7 +203,7 @@ export const QRScannerScreen: React.FC = () => {
       {/* Dark Translucent Framing Overlay */}
       <View style={styles.overlayContainer} pointerEvents="box-none">
         {/* Top Header Bar */}
-        <View style={styles.headerBar}>
+        <View style={[styles.headerBar, { paddingTop: Math.max(insets.top + spacing.sm, spacing.xl) }]}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.headerBtn}

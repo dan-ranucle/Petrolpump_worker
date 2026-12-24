@@ -1,6 +1,6 @@
 workflows:
   ios-signed-ipa:
-    name: iOS Signed IPA
+    name: iOS Signed IPA (App Store / TestFlight / Ad Hoc)
     max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
@@ -14,8 +14,11 @@ workflows:
       vars:
         XCODE_WORKSPACE: "PetrolpumpApp.xcworkspace"
         XCODE_SCHEME: "PetrolpumpApp"
+        # Needed by ios/Podfile for @react-native-firebase Swift pods
         USE_FRAMEWORKS: "static"
-        # Set API_URL in Codemagic Environment Variables (since .env is gitignored and babel.config.js reads .env at bundle time)
+        RCT_NEW_ARCH_ENABLED: "0"
+        # Production Worker API URL (can be overridden in Codemagic UI environment variables)
+        API_URL: "https://rewardapi.vardanrealty.com/api/v1/worker-app"
       node: 20
       xcode: latest
       cocoapods: default
@@ -28,12 +31,23 @@ workflows:
       - name: Install npm dependencies
         script: |
           npm ci || npm install
+      - name: Apply react-native-screens & Firebase iOS patches
+        script: |
+          if [ -f "patch-codegen.js" ]; then
+            node patch-codegen.js
+          fi
+      - name: Configure Node binary for Xcode
+        script: |
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
       - name: Install CocoaPods dependencies
         script: |
-          cd "$CM_BUILD_DIR/ios" && pod install
+          cd "$CM_BUILD_DIR/ios" && pod install --repo-update
       - name: Set up code signing settings on Xcode project
         script: |
           xcode-project use-profiles
+      - name: Increment build number
+        script: |
+          cd "$CM_BUILD_DIR/ios" && agvtool new-version -all "${PROJECT_BUILD_NUMBER:-1}"
       - name: Build IPA
         script: |
           xcode-project build-ipa \
@@ -45,15 +59,18 @@ workflows:
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
 
   ios-unsigned-ipa:
-    name: iOS Unsigned IPA (No Apple Developer Account)
+    name: iOS Unsigned IPA (Sideload / No Apple Developer Account)
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
       vars:
         XCODE_WORKSPACE: "PetrolpumpApp.xcworkspace"
         XCODE_SCHEME: "PetrolpumpApp"
+        # Needed by ios/Podfile for @react-native-firebase Swift pods
         USE_FRAMEWORKS: "static"
-        # Set API_URL in Codemagic Environment Variables (since .env is gitignored and babel.config.js reads .env at bundle time)
+        RCT_NEW_ARCH_ENABLED: "0"
+        # Production Worker API URL (can be overridden in Codemagic UI environment variables)
+        API_URL: "https://rewardapi.vardanrealty.com/api/v1/worker-app"
       node: 20
       xcode: latest
       cocoapods: default
@@ -66,28 +83,49 @@ workflows:
       - name: Install npm dependencies
         script: |
           npm ci || npm install
+      - name: Apply react-native-screens & Firebase iOS patches
+        script: |
+          if [ -f "patch-codegen.js" ]; then
+            node patch-codegen.js
+          fi
+      - name: Configure Node binary for Xcode
+        script: |
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
       - name: Install CocoaPods dependencies
         script: |
-          cd "$CM_BUILD_DIR/ios" && pod install
+          cd "$CM_BUILD_DIR/ios" && pod install --repo-update
       - name: Build unsigned IPA
         script: |
-          cd "$CM_BUILD_DIR/ios"
+          set -euo pipefail
           xcodebuild \
-            -workspace "$XCODE_WORKSPACE" \
+            -workspace "ios/$XCODE_WORKSPACE" \
             -scheme "$XCODE_SCHEME" \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            -derivedDataPath build/ios/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
-            clean build
-          mkdir -p "$CM_BUILD_DIR/build/ios/ipa/Payload"
-          cp -r "$CM_BUILD_DIR/build/DerivedData/Build/Products/Release-iphoneos/PetrolpumpApp.app" "$CM_BUILD_DIR/build/ios/ipa/Payload/"
-          cd "$CM_BUILD_DIR/build/ios/ipa"
-          zip -r PetrolpumpApp-unsigned.ipa Payload
-          rm -rf Payload
+            build
+          APP_PATH="build/ios/DerivedData/Build/Products/Release-iphoneos/PetrolpumpApp.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Expected .app bundle not found at $APP_PATH"
+            exit 1
+          fi
+          if [ ! -f "$APP_PATH/PetrolpumpApp" ]; then
+            echo "Main executable missing inside $APP_PATH"
+            exit 1
+          fi
+          if [ ! -f "$APP_PATH/main.jsbundle" ]; then
+            echo "React Native JS bundle missing inside $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/ios/Payload build/ios/ipa
+          mkdir -p build/ios/Payload build/ios/ipa
+          cp -R "$APP_PATH" build/ios/Payload/
+          (cd build/ios && zip -ry ipa/PetrolpumpApp-unsigned.ipa Payload)
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

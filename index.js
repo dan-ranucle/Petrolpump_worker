@@ -14,11 +14,15 @@ import { NotificationService } from './src/services/notifications/notificationSe
 // Background & terminated FCM handler (must be registered outside React lifecycle).
 // Only display a local Notifee notification for data-only messages (including actionable pushes)
 // to avoid duplicate OS notifications.
-messaging().setBackgroundMessageHandler(async (remoteMessage) => {
-  if (!remoteMessage.notification && remoteMessage.data) {
-    await NotificationService.displayForegroundNotification(remoteMessage);
-  }
-});
+try {
+  messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+    if (!remoteMessage.notification && remoteMessage.data) {
+      await NotificationService.displayForegroundNotification(remoteMessage);
+    }
+  });
+} catch (err) {
+  console.warn('[WorkerPush] Firebase background handler skipped:', err);
+}
 
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {

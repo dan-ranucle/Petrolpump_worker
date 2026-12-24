@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { AuthService } from '../../services/auth/authService';
 import { colors } from '../../theme/colors';
@@ -28,6 +29,7 @@ import { AuthStackParamList } from '../../types/navigation';
 
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
+  const insets = useSafeAreaInsets();
   const { login } = useAuth();
 
   const [mobileNumber, setMobileNumber] = useState('');
@@ -117,7 +119,13 @@ export const LoginScreen: React.FC = () => {
       style={styles.container}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top + spacing.lg, spacing.xl),
+            paddingBottom: Math.max(insets.bottom + spacing.lg, spacing.xl),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {/* Top Header Section */}
