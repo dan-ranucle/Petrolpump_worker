@@ -13,23 +13,17 @@ import { NotificationService, isForceLogoutPush } from './src/services/notificat
 import { TokenStorage } from './src/services/auth/tokenStorage';
 
 // Background & terminated FCM handler (must be registered outside React lifecycle).
-// Display Notifee notification for data-only pushes AND replace any plain OS FCM banner
-// when the payload includes action buttons so actions appear even when app is closed.
-messaging().setBackgroundMessageHandler(async (remoteMessage) => {
-  if (!remoteMessage.data) return;
-  if (isForceLogoutPush(remoteMessage.data)) {
-    await TokenStorage.clearSession();
-    return;
-  }
-  const shouldReplaceSystemBanner =
-    Boolean(remoteMessage.notification) &&
-    NotificationService.hasActionButtons(remoteMessage.data);
-  if (!remoteMessage.notification || shouldReplaceSystemBanner) {
-    await NotificationService.displayForegroundNotification(remoteMessage, {
-      replaceSystemBanner: shouldReplaceSystemBanner,
-    });
-  }
-});
+// Only display a local Notifee notification for data-only messages (including actionable pushes)
+// to avoid duplicate OS notifications.
+try {
+  messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+    if (!remoteMessage.notification && remoteMessage.data) {
+      await NotificationService.displayForegroundNotification(remoteMessage);
+    }
+  });
+} catch (err) {
+  console.warn('[WorkerPush] Firebase background handler skipped:', err);
+}
 
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {

@@ -6,6 +6,7 @@ import React, { useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, BackHandler } from 'react-native';
 import { CommonActions, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, borderRadius, shadows } from '../../theme/spacing';
@@ -18,6 +19,7 @@ import { RootStackParamList } from '../../types/navigation';
 export const TransactionSuccessScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'TransactionSuccess'>>();
+  const insets = useSafeAreaInsets();
 
   const { transaction } = route.params;
 
@@ -53,7 +55,15 @@ export const TransactionSuccessScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top + spacing.lg, spacing.xl),
+            paddingBottom: Math.max(insets.bottom + spacing.lg, spacing.xl),
+          },
+        ]}
+      >
         {/* Celebration Header */}
         <View style={styles.header}>
           <View style={styles.checkCircle}>

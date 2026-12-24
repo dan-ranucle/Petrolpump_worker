@@ -16,9 +16,39 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SvgUri } from 'react-native-svg';
 import Video from 'react-native-video';
 import { apiClient } from '../../services/api/apiClient';
+import { CONFIG } from '../../constants/config';
 import { colors } from '../../theme/colors';
+
+const normalizeMediaUrl = (rawUrl?: string | null): string | null => {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  // Preserve base64 data URIs untouched (strip embedded newlines that iOS UIImage rejects)
+  if (/^data:/i.test(trimmed)) {
+    return trimmed.replace(/\s+/g, '');
+  }
+  const apiOriginMatch = CONFIG.API_BASE_URL.match(/^(https?):\/\/([^/]+)/i);
+  const apiScheme = apiOriginMatch ? apiOriginMatch[1].toLowerCase() : 'https';
+  const apiHost = apiOriginMatch ? apiOriginMatch[2].toLowerCase() : '';
+  const apiOrigin = apiOriginMatch ? `${apiScheme}://${apiHost}` : '';
+
+  let resolved = trimmed;
+  if (!/^https?:\/\//i.test(resolved)) {
+    resolved = apiOrigin
+      ? `${apiOrigin}${resolved.startsWith('/') ? resolved : `/${resolved}`}`
+      : resolved;
+  } else if (apiScheme === 'https' && apiHost && /^http:\/\//i.test(resolved)) {
+    // Backend behind reverse proxy may return http://<apiHost>/... — upgrade to https:// for iOS ATS
+    const urlHost = resolved.replace(/^http:\/\//i, '').split('/')[0].toLowerCase();
+    if (urlHost === apiHost) {
+      resolved = resolved.replace(/^http:\/\//i, 'https://');
+    }
+  }
+  // Only encode raw spaces so presigned URL query params (%2F, %3D, %2B) are never corrupted
+  return resolved.replace(/ /g, '%20');
+};
 
 export type AdDisplayFormat =
   | 'CIRCLE'
@@ -201,12 +231,14 @@ export const AdTicker: React.FC = () => {
       const history = await loadViewHistory();
       const now = new Date();
 
-      const eligible = incoming.filter((ad) => {
-        if (!ad.mediaUrl) return false;
-        if (!matchesSchedule(ad, now)) return false;
-        const adHistory = Array.isArray(history[ad.id]) ? history[ad.id] : [];
-        return matchesFrequencyCaps(ad, adHistory, now);
-      });
+      const eligible = incoming
+        .map((ad) => ({ ...ad, mediaUrl: normalizeMediaUrl(ad.mediaUrl) }))
+        .filter((ad) => {
+          if (!ad.mediaUrl) return false;
+          if (!matchesSchedule(ad, now)) return false;
+          const adHistory = Array.isArray(history[ad.id]) ? history[ad.id] : [];
+          return matchesFrequencyCaps(ad, adHistory, now);
+        });
 
       sessionAdsCache = eligible;
       sessionLoaded = true;
@@ -334,11 +366,12 @@ export const AdTicker: React.FC = () => {
   };
 
   const renderMedia = (ad: Advertisement, muted: boolean) => {
-    if (!ad.mediaUrl) return null;
+    const uri = normalizeMediaUrl(ad.mediaUrl);
+    if (!uri) return null;
     if (ad.mediaType === 'VIDEO') {
       return (
         <Video
-          source={{ uri: ad.mediaUrl }}
+          source={{ uri }}
           style={styles.videoPlayer}
           resizeMode="contain"
           repeat
@@ -352,9 +385,13 @@ export const AdTicker: React.FC = () => {
         />
       );
     }
+    const isSvg = /\.svg(\?.*)?$/i.test(uri) || /^data:image\/svg\+xml/i.test(uri);
+    if (isSvg) {
+      return <SvgUri uri={uri} width="100%" height="100%" />;
+    }
     return (
       <Image
-        source={{ uri: ad.mediaUrl }}
+        source={{ uri }}
         style={styles.posterImage}
         resizeMode="contain"
       />

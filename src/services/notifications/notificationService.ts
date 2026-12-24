@@ -210,6 +210,10 @@ export class NotificationService {
         }
       }
 
+      if (Platform.OS === 'ios') {
+        await notifee.requestPermission().catch(() => {});
+      }
+
       const authStatus = await messaging().requestPermission();
       return (
         authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
@@ -336,13 +340,10 @@ export class NotificationService {
     if (!title && !body) return;
 
     const channelId = await this.ensureChannel();
-    const rawData = remoteMessage.data as Record<string, any> | undefined;
-    const parsedActions = parseWorkerActions(rawData);
-    const androidActions = buildAndroidActions(parsedActions);
-    const iosCategoryId = await ensureIOSCategory(parsedActions);
+    const androidActions = parseWorkerAndroidActions(remoteMessage.data as Record<string, any> | undefined);
 
-    if (options?.replaceSystemBanner && Platform.OS === 'android') {
-      await this.clearSystemFcmNotifications();
+    if (Platform.OS === 'ios') {
+      await notifee.requestPermission().catch(() => {});
     }
 
     await notifee.displayNotification({
@@ -361,7 +362,63 @@ export class NotificationService {
         ...(body ? { style: { type: AndroidStyle.BIGTEXT, text: body } } : {}),
         ...(androidActions ? { actions: androidActions } : {}),
       },
-      ...(iosCategoryId ? { ios: { categoryId: iosCategoryId } } : {}),
+      ios: {
+        sound: 'default',
+        foregroundPresentationOptions: {
+          alert: true,
+          banner: true,
+          list: true,
+          sound: true,
+          badge: true,
+        },
+      },
+    });
+  }
+
+  /**
+   * Displays a local iOS notification banner for newly fetched inbox items
+   * (enables foreground notifications on iOS even when APNs/FCM is unavailable).
+   */
+  static async displayLocalNotification(notification: AppNotification): Promise<void> {
+    const title = notification.title || 'Vardan FuelOps';
+    const body = notification.message || notification.body || '';
+    if (!title && !body) return;
+
+    const extraData =
+      notification.data && typeof notification.data === 'object' ? notification.data : {};
+    const mergedData: Record<string, any> = {
+      ...extraData,
+      notificationId: notification.id,
+      type: notification.type || '',
+      ...(notification.actionType ? { actionType: notification.actionType } : {}),
+    };
+
+    const stringData: Record<string, string> = {};
+    for (const [k, v] of Object.entries(mergedData)) {
+      if (v !== undefined && v !== null) {
+        stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
+      }
+    }
+
+    if (Platform.OS === 'ios') {
+      await notifee.requestPermission().catch(() => {});
+    }
+
+    await notifee.displayNotification({
+      id: notification.id,
+      title,
+      body,
+      data: stringData,
+      ios: {
+        sound: 'default',
+        foregroundPresentationOptions: {
+          alert: true,
+          banner: true,
+          list: true,
+          sound: true,
+          badge: true,
+        },
+      },
     });
 
     if (options?.replaceSystemBanner && Platform.OS === 'android') {
@@ -414,48 +471,54 @@ export class NotificationService {
    * Subscribes to foreground messages, token refreshes, background-opened taps,
    * and terminated-state initial notification. Returns cleanup function.
    */
-  static startPushListeners(
-    onIncoming?: (notif: AppNotification) => void,
-    onForceLogout?: (message?: string) => void,
-  ): () => void {
-    const unsubMessage = messaging().onMessage(async (remoteMessage) => {
-      try {
-        if (isForceLogoutPush(remoteMessage.data as Record<string, any> | undefined)) {
-          const msg =
-            typeof remoteMessage.data?.message === 'string' && remoteMessage.data.message.trim()
-              ? remoteMessage.data.message.trim()
-              : 'Your account is inactive. Please contact the administrator.';
-          onForceLogout?.(msg);
-          return;
+  static startPushListeners(onIncoming?: (notif: AppNotification) => void): () => void {
+    let unsubMessage = () => {};
+    let unsubTokenRefresh = () => {};
+    let unsubOpenedApp = () => {};
+
+    try {
+      unsubMessage = messaging().onMessage(async (remoteMessage) => {
+        try {
+          await this.displayForegroundNotification(remoteMessage);
+          const mapped: AppNotification = {
+            id: remoteMessage.messageId || `fcm-${Date.now()}`,
+            type: (remoteMessage.data?.type as string) || 'announcement',
+            title:
+              remoteMessage.notification?.title ||
+              (typeof remoteMessage.data?.title === 'string' ? remoteMessage.data.title : 'Notification'),
+            body:
+              remoteMessage.notification?.body ||
+              (typeof remoteMessage.data?.message === 'string' ? remoteMessage.data.message : ''),
+            data: (remoteMessage.data as Record<string, any>) ?? null,
+            receivedAt: new Date().toISOString(),
+            read: false,
+          };
+          this.listeners.forEach((l) => l(mapped));
+          onIncoming?.(mapped);
+        } catch (err) {
+          console.warn('[WorkerPush] Foreground display error:', err);
         }
-        await this.displayForegroundNotification(remoteMessage);
-        const mapped: AppNotification = {
-          id: remoteMessage.messageId || `fcm-${Date.now()}`,
-          type: (remoteMessage.data?.type as string) || 'announcement',
-          title:
-            remoteMessage.notification?.title ||
-            (typeof remoteMessage.data?.title === 'string' ? remoteMessage.data.title : 'Notification'),
-          body:
-            remoteMessage.notification?.body ||
-            (typeof remoteMessage.data?.message === 'string' ? remoteMessage.data.message : ''),
-          data: (remoteMessage.data as Record<string, any>) ?? null,
-          receivedAt: new Date().toISOString(),
-          read: false,
-        };
-        this.listeners.forEach((l) => l(mapped));
-        onIncoming?.(mapped);
-      } catch (err) {
-        console.warn('[WorkerPush] Foreground display error:', err);
-      }
-    });
+      });
 
-    const unsubTokenRefresh = messaging().onTokenRefresh((newToken) => {
-      void this.refreshDeviceToken(newToken);
-    });
+      unsubTokenRefresh = messaging().onTokenRefresh((newToken) => {
+        void this.refreshDeviceToken(newToken);
+      });
 
-    const unsubOpenedApp = messaging().onNotificationOpenedApp((remoteMessage) => {
-      this.handleInteraction(remoteMessage.data);
-    });
+      unsubOpenedApp = messaging().onNotificationOpenedApp((remoteMessage) => {
+        this.handleInteraction(remoteMessage.data);
+      });
+
+      messaging()
+        .getInitialNotification()
+        .then((initialMessage) => {
+          if (initialMessage) {
+            this.handleInteraction(initialMessage.data);
+          }
+        })
+        .catch((err) => console.warn('[WorkerPush] getInitialNotification failed:', err));
+    } catch (err) {
+      console.warn('[WorkerPush] Firebase listeners skipped:', err);
+    }
 
     const unsubNotifeeForeground = notifee.onForegroundEvent(({ type, detail }) => {
       if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
@@ -468,15 +531,6 @@ export class NotificationService {
         }
       }
     });
-
-    messaging()
-      .getInitialNotification()
-      .then((initialMessage) => {
-        if (initialMessage) {
-          void this.handleInteraction(initialMessage.data);
-        }
-      })
-      .catch((err) => console.warn('[WorkerPush] getInitialNotification failed:', err));
 
     notifee
       .getInitialNotification()
