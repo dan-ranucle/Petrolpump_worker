@@ -9,7 +9,8 @@ import messaging from '@react-native-firebase/messaging';
 import notifee, { EventType } from '@notifee/react-native';
 import App from './App';
 import { name as appName } from './app.json';
-import { NotificationService } from './src/services/notifications/notificationService';
+import { NotificationService, isForceLogoutPush } from './src/services/notifications/notificationService';
+import { TokenStorage } from './src/services/auth/tokenStorage';
 
 // Background & terminated FCM handler (must be registered outside React lifecycle).
 // Only display a local Notifee notification for data-only messages (including actionable pushes)
@@ -26,7 +27,7 @@ try {
 
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
-    NotificationService.handleInteraction(detail.notification?.data, detail.pressAction?.id);
+    await NotificationService.handleInteraction(detail.notification?.data, detail.pressAction?.id);
     if (detail.notification?.id) {
       await notifee.cancelNotification(detail.notification.id);
     }

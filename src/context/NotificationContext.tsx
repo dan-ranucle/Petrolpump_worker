@@ -22,7 +22,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isPendingApproval } = useAuth();
+  const { isAuthenticated, isPendingApproval, forceLogout } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [latestNotification, setLatestNotification] = useState<AppNotification | null>(null);
@@ -67,10 +67,15 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     void NotificationService.registerDeviceToken();
     void refreshNotifications();
 
-    const stopListeners = NotificationService.startPushListeners((incoming) => {
-      setLatestNotification(incoming);
-      void refreshNotifications();
-    });
+    const stopListeners = NotificationService.startPushListeners(
+      (incoming) => {
+        setLatestNotification(incoming);
+        void refreshNotifications();
+      },
+      (msg) => {
+        void forceLogout(msg);
+      },
+    );
 
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
@@ -87,7 +92,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       appStateSub.remove();
       clearInterval(intervalId);
     };
-  }, [isAuthenticated, isPendingApproval, refreshNotifications]);
+  }, [isAuthenticated, isPendingApproval, refreshNotifications, forceLogout]);
 
   const dismissLatestNotification = useCallback(() => {
     setLatestNotification(null);

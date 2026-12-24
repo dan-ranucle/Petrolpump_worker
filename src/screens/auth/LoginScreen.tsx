@@ -2,7 +2,7 @@
  * Worker Login Screen
  * Supports Email or Mobile identifier, password visibility toggle, validation & error handling.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Image,
+  StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -40,6 +42,26 @@ export const LoginScreen: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [mobileError, setMobileError] = useState('');
   const [otpError, setOtpError] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (authNotice) {
+      setErrorMessage(authNotice);
+      setOtpSent(false);
+      setOtp('');
+      setReceivedOtp('');
+      setResendCooldown(0);
+      clearAuthNotice();
+    }
+  }, [authNotice, clearAuthNotice]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setResendCooldown(prev => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleSendOtp = async () => {
     setErrorMessage('');
@@ -54,9 +76,7 @@ export const LoginScreen: React.FC = () => {
       const otpCode = res.otp || res.mockOtpForTesting || '';
       setReceivedOtp(otpCode);
       setOtpSent(true);
-      if (otpCode) {
-        Alert.alert('OTP Received', `OTP sent to ${mobileNumber.trim()}: ${otpCode}`);
-      }
+      setResendCooldown(30);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to send OTP.');
     } finally {
@@ -85,6 +105,7 @@ export const LoginScreen: React.FC = () => {
         });
       }
     } catch (err: any) {
+      setErrorMessage(err.message || 'Login failed. Please try again.');
       Alert.alert('Login Failed', err.message);
       setOtp('');
     } finally {
@@ -93,17 +114,13 @@ export const LoginScreen: React.FC = () => {
   };
 
   const handleResendOtp = async () => {
+    if (resendCooldown > 0 || loading) return;
     try {
       setLoading(true);
       const res = await AuthService.requestOtp(mobileNumber.trim());
       const otpCode = res.otp || res.mockOtpForTesting || '';
       setReceivedOtp(otpCode);
-      Alert.alert(
-        'OTP Sent',
-        otpCode
-          ? `New OTP for ${mobileNumber.trim()}: ${otpCode}`
-          : 'A new OTP has been sent to your mobile number.'
-      );
+      setResendCooldown(30);
     } catch (error: any) {
       Alert.alert('Error', error.message);
     } finally {
@@ -116,6 +133,7 @@ export const LoginScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
+      <StatusBar barStyle="light-content" backgroundColor="#0A344D" />
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -129,11 +147,15 @@ export const LoginScreen: React.FC = () => {
         {/* Top Header Section */}
         <View style={styles.header}>
           <View style={styles.logoBadge}>
-            <Icon name="fuel" size={36} color={colors.accent} />
+            <Image
+              source={require('../../assets/logo.png')}
+              style={styles.logoImage}
+              resizeMode="cover"
+            />
           </View>
-          <Text style={[typography.h1, styles.title]}>Worker Terminal</Text>
+          <Text style={[typography.h1, styles.title]}>Vardan FuelOps</Text>
           <Text style={[typography.bodyMedium, styles.subtitle]}>
-            Sign in to scan customer QR codes & process fuel discounts
+            Worker Terminal · Sign in to scan customer QR codes & process fuel discounts
           </Text>
         </View>
 
@@ -186,7 +208,7 @@ export const LoginScreen: React.FC = () => {
                   style={styles.otpBanner}
                 >
                   <View style={styles.otpBannerIcon}>
-                    <Icon name="smartphone" size={18} color={colors.accentDark} />
+                    <Icon name="smartphone" size={18} color="#C25E00" />
                   </View>
                   <View style={styles.otpBannerTexts}>
                     <Text style={[typography.caption, styles.otpBannerLabel]}>
@@ -222,6 +244,7 @@ export const LoginScreen: React.FC = () => {
                   setOtpSent(false);
                   setOtp('');
                   setReceivedOtp('');
+                  setResendCooldown(0);
                 }}
                 style={styles.forgotPassBtn}
               >
@@ -235,9 +258,20 @@ export const LoginScreen: React.FC = () => {
                 loading={loading}
                 style={styles.loginBtn}
               />
-              <TouchableOpacity onPress={handleResendOtp} style={{ marginTop: 25 }}>
-                <Text style={{ color: '#007BFF', textAlign: 'center', fontWeight: '600' }}>
-                  Didn't receive the code? Resend OTP
+              <TouchableOpacity
+                onPress={handleResendOtp}
+                disabled={resendCooldown > 0 || loading}
+                style={styles.resendBtn}
+              >
+                <Text
+                  style={[
+                    styles.resendText,
+                    resendCooldown > 0 && styles.resendTextDisabled,
+                  ]}
+                >
+                  {resendCooldown > 0
+                    ? `Didn't receive the code? Resend OTP in ${resendCooldown}s`
+                    : "Didn't receive the code? Resend OTP"}
                 </Text>
               </TouchableOpacity>
             </>
@@ -254,7 +288,7 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.primaryDark,
+    backgroundColor: '#0A344D',
   },
   scrollContent: {
     flexGrow: 1,
@@ -267,32 +301,41 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   logoBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: colors.primary,
+    width: 84,
+    height: 84,
+    borderRadius: 22,
+    backgroundColor: '#09172A',
     borderWidth: 2,
-    borderColor: colors.accent,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    ...shadows.glowAmber,
+    overflow: 'hidden',
+    marginBottom: 20,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
-    color: colors.textInverse,
+    color: '#FFFFFF',
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
   subtitle: {
-    color: colors.textInverseSecondary,
+    color: '#FFFFFF',
+    opacity: 0.8,
     textAlign: 'center',
     maxWidth: 290,
   },
   formCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xxl,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: spacing.xl,
-    ...shadows.lg,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -313,10 +356,10 @@ const styles = StyleSheet.create({
   otpBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.accentSubtle,
+    backgroundColor: '#FFF7ED',
     borderWidth: 1.5,
-    borderColor: colors.accent,
-    borderRadius: borderRadius.lg,
+    borderColor: '#F5841F',
+    borderRadius: 14,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
@@ -324,7 +367,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: spacing.sm,
@@ -333,24 +376,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   otpBannerLabel: {
-    color: colors.accentDark,
+    color: '#C25E00',
     fontWeight: '700',
     fontSize: 11,
   },
   otpBannerCode: {
-    color: colors.primaryDark,
+    color: '#09172A',
     fontWeight: '800',
     letterSpacing: 3,
     marginTop: 1,
   },
   otpTapPill: {
-    backgroundColor: colors.accent,
+    backgroundColor: '#F5841F',
     paddingVertical: 5,
     paddingHorizontal: spacing.sm,
     borderRadius: borderRadius.round,
   },
   otpTapPillText: {
-    color: colors.textInverse,
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -360,11 +403,27 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   forgotPassText: {
-    color: colors.primary,
-    fontWeight: '600',
+    color: '#18A0E4',
+    fontWeight: '700',
   },
   loginBtn: {
     marginBottom: spacing.lg,
+    backgroundColor: '#18A0E4',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  resendBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  resendText: {
+    color: '#18A0E4',
+    textAlign: 'center',
+    fontWeight: '700',
+  },
+  resendTextDisabled: {
+    color: colors.textMuted,
+    fontWeight: '600',
   },
   demoSection: {
     borderTopWidth: 1,

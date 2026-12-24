@@ -19,6 +19,13 @@ export interface ApiResponse<T = any> {
   statusCode: number;
 }
 
+type UnauthorizedHandler = (message?: string) => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null) => {
+  unauthorizedHandler = handler;
+};
+
 export class ApiClient {
   private baseUrl: string;
   private timeout: number;
@@ -85,13 +92,31 @@ export class ApiClient {
       const json = await response.json().catch(() => null);
 
       if (!response.ok) {
+        const errorCode = json?.error?.code || json?.code || `HTTP_${response.status}`;
+        const errorMessage =
+          json?.error?.message || json?.message || 'Server returned an error';
+        const normalizedEndpoint = endpoint.replace(/^\//, '');
+        const isAuthEndpoint = normalizedEndpoint.startsWith('auth/');
+        const isAccountInactive = errorCode === 'ACCOUNT_INACTIVE';
+
+        if (
+          (response.status === 401 || (response.status === 403 && isAccountInactive)) &&
+          !isAuthEndpoint &&
+          requiresAuth
+        ) {
+          await TokenStorage.clearSession();
+          unauthorizedHandler?.(
+            errorMessage || 'Your account is inactive. Please contact the administrator.'
+          );
+        }
+
         return {
           success: false,
           statusCode: response.status,
           message: json?.message || `Request failed with status ${response.status}`,
           error: {
-            code: json?.error?.code || `HTTP_${response.status}`,
-            message: json?.error?.message || json?.message || 'Server returned an error',
+            code: errorCode,
+            message: errorMessage,
             details: json?.error?.details,
           },
         };

@@ -3,10 +3,16 @@
  * Integrates Firebase Cloud Messaging (FCM), Notifee foreground display,
  * device token lifecycle, and /api/v1/worker/notifications/* backend APIs.
  */
-import { Linking, PermissionsAndroid, Platform } from 'react-native';
+import { Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging, { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
-import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
+import notifee, {
+  AndroidAction,
+  AndroidImportance,
+  AndroidStyle,
+  EventType,
+  IOSNotificationCategoryAction,
+} from '@notifee/react-native';
 import { apiClient } from '../api/apiClient';
 import { navigateFromNotification } from '../../navigation/navigationRef';
 
@@ -48,32 +54,116 @@ export interface WorkerRegisteredDevice {
 
 type NotificationListener = (notification: AppNotification) => void;
 
+export const isForceLogoutPush = (data?: Record<string, any> | null): boolean =>
+  data?.type === 'ACCOUNT_INACTIVE' || data?.actionType === 'FORCE_LOGOUT';
+
 const WORKER_SUPPORTED_ACTIONS = new Set(['VIEW_DETAILS', 'OPEN_LINK', 'ACKNOWLEDGE']);
 
-const parseWorkerAndroidActions = (data?: Record<string, any>) => {
-  if (!data?.actions) return undefined;
-  let parsed: any = data.actions;
-  if (typeof parsed === 'string') {
-    try {
-      parsed = JSON.parse(parsed);
-    } catch {
-      return undefined;
+interface ParsedAction {
+  id: 'VIEW_DETAILS' | 'OPEN_LINK' | 'ACKNOWLEDGE';
+  title: string;
+}
+
+const DEFAULT_ACTION_LABELS: Record<ParsedAction['id'], string> = {
+  VIEW_DETAILS: 'View Details',
+  ACKNOWLEDGE: 'Got It',
+  OPEN_LINK: 'Open Link',
+};
+
+const normalizeActionId = (rawValue: unknown): ParsedAction['id'] | null => {
+  if (rawValue === null || rawValue === undefined) return null;
+  const val = String(rawValue).trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (val === 'VIEW_DETAILS' || val === 'VIEW' || val === 'DETAILS') return 'VIEW_DETAILS';
+  if (val === 'ACKNOWLEDGE' || val === 'GOT_IT' || val === 'ACK') return 'ACKNOWLEDGE';
+  if (val === 'OPEN_LINK' || val === 'LINK' || val === 'OPEN_URL' || val === 'OPEN_OFFER') {
+    return 'OPEN_LINK';
+  }
+  return null;
+};
+
+const extractLinkUrl = (data?: Record<string, any> | null): string => {
+  if (!data) return '';
+  const candidate = data.linkUrl || data.url || data.offerUrl || data.redirectUrl || '';
+  return typeof candidate === 'string' ? candidate.trim() : '';
+};
+
+const parseWorkerActions = (data?: Record<string, any>): ParsedAction[] => {
+  if (!data) return [];
+
+  const collected: ParsedAction[] = [];
+  const seen = new Set<ParsedAction['id']>();
+  const addAction = (id: ParsedAction['id'] | null, customLabel?: unknown) => {
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    const labelStr = typeof customLabel === 'string' ? customLabel.trim() : '';
+    collected.push({
+      id,
+      title: labelStr || DEFAULT_ACTION_LABELS[id],
+    });
+  };
+
+  let rawActions: any = data.actions ?? data.buttons;
+  if (typeof rawActions === 'string') {
+    const trimmed = rawActions.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        rawActions = JSON.parse(trimmed);
+      } catch {
+        rawActions = trimmed.split(',').map((s) => s.trim());
+      }
+    } else if (trimmed.length > 0) {
+      rawActions = trimmed.split(',').map((s) => s.trim());
     }
   }
-  if (!Array.isArray(parsed)) return undefined;
 
-  const actions = parsed
-    .filter((item) => item && WORKER_SUPPORTED_ACTIONS.has(String(item.actionType || item.id).toUpperCase()))
-    .slice(0, 3)
-    .map((item) => {
-      const id = String(item.actionType || item.id).toUpperCase();
-      return {
-        title: String(item.label || 'View Details'),
-        pressAction: { id, launchActivity: 'default' },
-      };
-    });
+  if (Array.isArray(rawActions)) {
+    for (const item of rawActions) {
+      if (typeof item === 'string') {
+        addAction(normalizeActionId(item));
+      } else if (item && typeof item === 'object') {
+        const id = normalizeActionId(item.actionType ?? item.id ?? item.type ?? item.action ?? item.key);
+        addAction(id, item.label ?? item.title ?? item.text);
+      }
+    }
+  }
 
-  return actions.length > 0 ? actions : undefined;
+  if (data.actionType) {
+    addAction(normalizeActionId(data.actionType), data.actionLabel);
+  }
+
+  if (extractLinkUrl(data)) {
+    addAction('OPEN_LINK', data.linkLabel);
+  }
+
+  return collected.slice(0, 3);
+};
+
+const buildAndroidActions = (parsed: ParsedAction[]): AndroidAction[] | undefined => {
+  if (parsed.length === 0) return undefined;
+  return parsed.map((action) => ({
+    title: action.title,
+    pressAction:
+      action.id === 'ACKNOWLEDGE'
+        ? { id: action.id }
+        : { id: action.id, launchActivity: 'default' },
+  }));
+};
+
+const ensureIOSCategory = async (parsed: ParsedAction[]): Promise<string | undefined> => {
+  if (Platform.OS !== 'ios' || parsed.length === 0) return undefined;
+  const categoryId = `worker_${parsed.map((a) => a.id.toLowerCase()).join('_')}`;
+  const iosActions: IOSNotificationCategoryAction[] = parsed.map((action) => ({
+    id: action.id,
+    title: action.title,
+    foreground: action.id !== 'ACKNOWLEDGE',
+  }));
+  try {
+    await notifee.setNotificationCategories([{ id: categoryId, actions: iosActions }]);
+    return categoryId;
+  } catch (err) {
+    console.warn('[WorkerPush] Failed to register iOS notification categories:', err);
+    return undefined;
+  }
 };
 
 const getPlatform = (): 'ANDROID' | 'IOS' => (Platform.OS === 'ios' ? 'IOS' : 'ANDROID');
@@ -99,7 +189,7 @@ export class NotificationService {
   static async ensureChannel(): Promise<string> {
     return notifee.createChannel({
       id: ANDROID_CHANNEL_ID,
-      name: 'FuelPoint Worker Alerts',
+      name: 'Vardan FuelOps Alerts',
       importance: AndroidImportance.HIGH,
       sound: 'default',
     });
@@ -216,18 +306,36 @@ export class NotificationService {
     return res.success && Array.isArray(res.data) ? res.data : [];
   }
 
+  static hasActionButtons(data?: Record<string, any> | null): boolean {
+    return parseWorkerActions(data ?? undefined).length > 0;
+  }
+
+  private static async clearSystemFcmNotifications(): Promise<void> {
+    if (Platform.OS !== 'android') return;
+    try {
+      await NativeModules.FcmNotificationHelper?.clearSystemFcmNotifications?.();
+    } catch {
+      // Ignore if native module is unavailable
+    }
+  }
+
   /**
-   * Displays a local notification in the foreground using Notifee.
+   * Displays a local notification using Notifee (foreground & background/killed).
    */
   static async displayForegroundNotification(
     remoteMessage: FirebaseMessagingTypes.RemoteMessage,
+    options?: { replaceSystemBanner?: boolean },
   ): Promise<void> {
     const title =
       remoteMessage.notification?.title ||
-      (typeof remoteMessage.data?.title === 'string' ? remoteMessage.data.title : 'FuelPoint Worker');
+      (typeof remoteMessage.data?.title === 'string' ? remoteMessage.data.title : 'Vardan FuelOps');
     const body =
       remoteMessage.notification?.body ||
-      (typeof remoteMessage.data?.message === 'string' ? remoteMessage.data.message : '');
+      (typeof remoteMessage.data?.message === 'string'
+        ? remoteMessage.data.message
+        : typeof remoteMessage.data?.body === 'string'
+          ? remoteMessage.data.body
+          : '');
 
     if (!title && !body) return;
 
@@ -246,9 +354,12 @@ export class NotificationService {
       android: {
         channelId,
         smallIcon: ANDROID_NOTIFICATION_ICON,
-        color: '#0B96CD',
+        largeIcon: 'ic_launcher_round',
+        circularLargeIcon: true,
+        color: '#F5821F',
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
+        ...(body ? { style: { type: AndroidStyle.BIGTEXT, text: body } } : {}),
         ...(androidActions ? { actions: androidActions } : {}),
       },
       ios: {
@@ -309,6 +420,11 @@ export class NotificationService {
         },
       },
     });
+
+    if (options?.replaceSystemBanner && Platform.OS === 'android') {
+      await new Promise<void>((resolve) => setTimeout(resolve, 350));
+      await this.clearSystemFcmNotifications();
+    }
   }
 
   static async executeAction(notificationId: string, actionId: string): Promise<void> {
@@ -319,28 +435,36 @@ export class NotificationService {
     }
   }
 
-  static handleInteraction(data?: Record<string, any> | null, actionId?: string): void {
-    const notificationId = typeof data?.notificationId === 'string' ? data.notificationId : undefined;
+  static async handleInteraction(data?: Record<string, any> | null, actionId?: string): Promise<void> {
+    const notificationId =
+      typeof data?.notificationId === 'string'
+        ? data.notificationId
+        : typeof data?.id === 'string'
+          ? data.id
+          : undefined;
     const resolvedAction =
       actionId && actionId !== 'default'
-        ? actionId.toUpperCase()
-        : typeof data?.actionType === 'string' && data.actionType
-          ? data.actionType.toUpperCase()
-          : undefined;
+        ? normalizeActionId(actionId) ?? actionId.toUpperCase()
+        : normalizeActionId(data?.actionType);
 
     if (notificationId && resolvedAction && WORKER_SUPPORTED_ACTIONS.has(resolvedAction)) {
-      void this.executeAction(notificationId, resolvedAction);
+      await Promise.allSettled([
+        this.executeAction(notificationId, resolvedAction),
+        this.markAsRead(notificationId),
+      ]);
     }
     if (resolvedAction === 'ACKNOWLEDGE') {
       return;
     }
-    if (resolvedAction === 'OPEN_LINK' && typeof data?.linkUrl === 'string' && data.linkUrl.trim()) {
-      const raw = data.linkUrl.trim();
-      const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-      Linking.openURL(url).catch(() => {});
+    const rawLink = extractLinkUrl(data);
+    if (resolvedAction === 'OPEN_LINK' && rawLink) {
+      const url = /^https?:\/\//i.test(rawLink) ? rawLink : `https://${rawLink}`;
+      await Linking.openURL(url).catch((err) => {
+        console.warn('[WorkerPush] Failed to open link:', err);
+      });
       return;
     }
-    navigateFromNotification(data, resolvedAction);
+    navigateFromNotification(data, resolvedAction ?? undefined);
   }
 
   /**
@@ -398,7 +522,7 @@ export class NotificationService {
 
     const unsubNotifeeForeground = notifee.onForegroundEvent(({ type, detail }) => {
       if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
-        this.handleInteraction(
+        void this.handleInteraction(
           detail.notification?.data as Record<string, any> | undefined,
           detail.pressAction?.id,
         );
@@ -412,10 +536,13 @@ export class NotificationService {
       .getInitialNotification()
       .then((initial) => {
         if (initial?.notification) {
-          this.handleInteraction(
+          void this.handleInteraction(
             initial.notification.data as Record<string, any> | undefined,
             initial.pressAction?.id,
           );
+          if (initial.notification.id) {
+            void notifee.cancelNotification(initial.notification.id);
+          }
         }
       })
       .catch((err) => console.warn('[WorkerPush] notifee.getInitialNotification failed:', err));
