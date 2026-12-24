@@ -3,7 +3,8 @@
  * Integrates FCM device token lifecycle, foreground/background/tap handlers,
  * and /api/v1/worker/notifications/* inbox APIs into the existing Worker architecture.
  */
-import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 import { useAuth } from './AuthContext';
 import { NotificationService, AppNotification } from '../services/notifications/notificationService';
 
@@ -25,11 +26,27 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [latestNotification, setLatestNotification] = useState<AppNotification | null>(null);
+  const hasInitialLoadRef = useRef(false);
+  const knownNotificationIdsRef = useRef<Set<string>>(new Set());
 
   const refreshNotifications = useCallback(async () => {
     setLoading(true);
     try {
       const list = await NotificationService.fetchNotifications();
+
+      if (Platform.OS === 'ios') {
+        if (hasInitialLoadRef.current) {
+          const newlyArrived = list.filter(
+            (n) => !n.read && !knownNotificationIdsRef.current.has(n.id),
+          );
+          for (const item of newlyArrived.slice(0, 3)) {
+            await NotificationService.displayLocalNotification(item).catch(() => {});
+          }
+        }
+        list.forEach((n) => knownNotificationIdsRef.current.add(n.id));
+        hasInitialLoadRef.current = true;
+      }
+
       setNotifications(list);
     } catch (err) {
       console.warn('[WorkerNotifications] Failed to fetch inbox:', err);
@@ -40,6 +57,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   useEffect(() => {
     if (!isAuthenticated || isPendingApproval) {
+      hasInitialLoadRef.current = false;
+      knownNotificationIdsRef.current.clear();
       setNotifications([]);
       setLatestNotification(null);
       return;
@@ -53,8 +72,20 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       void refreshNotifications();
     });
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void refreshNotifications();
+      }
+    });
+
+    const intervalId = setInterval(() => {
+      void refreshNotifications();
+    }, 15000);
+
     return () => {
       stopListeners();
+      appStateSub.remove();
+      clearInterval(intervalId);
     };
   }, [isAuthenticated, isPendingApproval, refreshNotifications]);
 

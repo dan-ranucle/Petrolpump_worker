@@ -264,6 +264,53 @@ export class NotificationService {
     });
   }
 
+  /**
+   * Displays a local iOS notification banner for newly fetched inbox items
+   * (enables foreground notifications on iOS even when APNs/FCM is unavailable).
+   */
+  static async displayLocalNotification(notification: AppNotification): Promise<void> {
+    const title = notification.title || 'Vardan FuelOps';
+    const body = notification.message || notification.body || '';
+    if (!title && !body) return;
+
+    const extraData =
+      notification.data && typeof notification.data === 'object' ? notification.data : {};
+    const mergedData: Record<string, any> = {
+      ...extraData,
+      notificationId: notification.id,
+      type: notification.type || '',
+      ...(notification.actionType ? { actionType: notification.actionType } : {}),
+    };
+
+    const stringData: Record<string, string> = {};
+    for (const [k, v] of Object.entries(mergedData)) {
+      if (v !== undefined && v !== null) {
+        stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
+      }
+    }
+
+    if (Platform.OS === 'ios') {
+      await notifee.requestPermission().catch(() => {});
+    }
+
+    await notifee.displayNotification({
+      id: notification.id,
+      title,
+      body,
+      data: stringData,
+      ios: {
+        sound: 'default',
+        foregroundPresentationOptions: {
+          alert: true,
+          banner: true,
+          list: true,
+          sound: true,
+          badge: true,
+        },
+      },
+    });
+  }
+
   static async executeAction(notificationId: string, actionId: string): Promise<void> {
     try {
       await apiClient.post(`/notifications/${notificationId}/action`, { actionId });

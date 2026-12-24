@@ -78,8 +78,6 @@ export const LoginScreen: React.FC = () => {
         otp: otp.trim()
       });
 
-      Alert.alert('Success', 'Login Successful!');
-
       if (user.accountStatus === 'pending_approval') {
         navigation.replace('PendingApproval', {
           workerName: user.fullName,
@@ -157,7 +155,8 @@ export const LoginScreen: React.FC = () => {
                 placeholder="e.g. 9876543210"
                 value={mobileNumber}
                 onChangeText={t => {
-                  setMobileNumber(t.replace(/[^0-9]/g, ''));
+                  const digitsOnly = t.replace(/[^0-9]/g, '').slice(0, 10);
+                  setMobileNumber(digitsOnly);
                   if (mobileError) setMobileError('');
                 }}
                 error={mobileError}
